@@ -2,7 +2,9 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import AuditLogsView from '../views/AuditLogsView.vue';
 import DashboardView from '../views/DashboardView.vue';
+import GradesView from '../views/GradesView.vue';
 import LoginView from '../views/LoginView.vue';
+import ReportsView from '../views/ReportsView.vue';
 import StructureView from '../views/StructureView.vue';
 import StudentsView from '../views/StudentsView.vue';
 import TeachersView from '../views/TeachersView.vue';
@@ -39,6 +41,18 @@ const router = createRouter({
       path: '/teachers',
       name: 'teachers',
       component: TeachersView,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/grades',
+      name: 'grades',
+      component: GradesView,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/reports',
+      name: 'reports',
+      component: ReportsView,
       meta: { requiresAuth: true },
     },
     {

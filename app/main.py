@@ -14,10 +14,12 @@ from sqlalchemy import text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.dependencies import get_client_ip
+from app.api.v1 import audit, auth, users
 from app.core.config import get_settings
-from app.db.database import DbSession, engine
+from app.db.database import AsyncSessionLocal, DbSession, engine
 from app.db.redis_client import RedisClient, close_redis_pool, get_raw_redis_client
 from app.schemas.common import ResponseError, ResponseOK
+from app.services.auth_service import ensure_initial_admin
 
 logging.basicConfig(
     level=logging.INFO,
@@ -35,8 +37,10 @@ async def lifespan(app: FastAPI):
             await conn.execute(text("SELECT 1"))
         await get_raw_redis_client().ping()
         logger.info("Database and Redis connections established successfully")
+        async with AsyncSessionLocal() as session:
+            await ensure_initial_admin(session)
     except Exception as e:
-        logger.error("Connection check failed: %s", e)
+        logger.error("Startup check failed: %s", e)
         sys.exit(1)
 
     yield
@@ -174,3 +178,9 @@ async def ready_check(
                 message="Системы не готовы к работе: БД или Redis недоступны"
             ).model_dump(),
         )
+
+
+PREFIX = "/api"
+app.include_router(auth.router, prefix=PREFIX)
+app.include_router(users.router, prefix=PREFIX)
+app.include_router(audit.router, prefix=PREFIX)

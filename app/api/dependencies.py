@@ -2,10 +2,16 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, Header, HTTPException, Request, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.requests import HTTPConnection
 
 from app.db.redis_client import RedisClient
+from app.models.enums import UserRole
+from app.schemas.auth import SessionUser
+from app.services.auth_service import AuthSrv
+
+_bearer_scheme = HTTPBearer(auto_error=False)
 
 
 def get_client_ip(request: HTTPConnection) -> str:
@@ -25,6 +31,56 @@ def get_client_ip(request: HTTPConnection) -> str:
         return request.client.host
 
     return "unknown"
+
+
+def extract_session_token(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)
+    ] = None,
+    x_session_token: Annotated[str | None, Header(alias="X-Session-Token")] = None,
+) -> str | None:
+    if credentials is not None and credentials.credentials:
+        return credentials.credentials
+    if x_session_token:
+        return x_session_token.strip()
+    return None
+
+
+SessionToken = Annotated[str | None, Depends(extract_session_token)]
+
+
+async def get_current_user(
+    auth_service: AuthSrv,
+    token: SessionToken,
+) -> SessionUser:
+    return await auth_service.authenticate(token)
+
+
+CurrentUser = Annotated[SessionUser, Depends(get_current_user)]
+
+
+async def require_staff(current_user: CurrentUser) -> SessionUser:
+    if current_user.role not in (UserRole.admin, UserRole.staff):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Недостаточно прав: требуется роль методиста или администратора",
+        )
+    return current_user
+
+
+RequireStaff = Annotated[SessionUser, Depends(require_staff)]
+
+
+async def require_admin(current_user: CurrentUser) -> SessionUser:
+    if current_user.role != UserRole.admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Требуются права администратора",
+        )
+    return current_user
+
+
+RequireAdmin = Annotated[SessionUser, Depends(require_admin)]
 
 
 class RateLimiter:

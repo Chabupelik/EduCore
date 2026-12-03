@@ -6,7 +6,7 @@ on:
 
 jobs:
   lint-python:
-    name: "Python - ruff + mypy"
+    name: "Python - ruff + mypy + pytest"
     runs-on: ubuntu-latest
     outputs:
       start_time: ${{ steps.timer.outputs.start_time }}
@@ -22,9 +22,10 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: "pip"
 
-      - name: Install linter tools
-        run: pip install ruff mypy
+      - name: Install Python dependencies & QA tools
+        run: pip install -r requirements.txt ruff mypy pytest pytest-asyncio aiosqlite
 
       - name: ruff check & format
         run: |
@@ -33,6 +34,9 @@ jobs:
 
       - name: mypy check
         run: mypy app --ignore-missing-imports
+
+      - name: pytest check
+        run: python -m pytest -v
 
   build-and-deploy:
     name: "Build Frontend & Deploy"
@@ -129,7 +133,7 @@ jobs:
           if [ "$DEPLOY_STATUS" = "success" ]; then
             STATUS_TEXT="✅ <b>Задеплоено успешно</b>"
           elif [ "$LINT_STATUS" = "failure" ]; then
-            STATUS_TEXT="❌ <b>Упал линтер / mypy</b>"
+            STATUS_TEXT="❌ <b>Упали проверки Python (ruff / mypy / pytest)</b>"
           elif [ "$DEPLOY_STATUS" = "failure" ]; then
             STATUS_TEXT="❌ <b>Деплой / билд упал</b>"
           elif [ "$LINT_STATUS" = "cancelled" ] || [ "$DEPLOY_STATUS" = "cancelled" ]; then
@@ -168,7 +172,7 @@ jobs:
           MSG="${MSG}💬 <b>Инфо:</b> $(esc "$CLEAN_MSG")${NL}"
           MSG="${MSG}👤 <b>Автор:</b> $(esc "$ACTOR")${NL}${NL}"
           MSG="${MSG}📊 <b>Этапы:</b>${NL}"
-          MSG="${MSG}• Линтер (ruff / mypy): ${LINT_TEXT}${NL}"
+          MSG="${MSG}• Python (ruff / mypy / pytest): ${LINT_TEXT}${NL}"
           MSG="${MSG}• Сборка и деплой: ${DEPLOY_TEXT}${NL}${NL}"
           MSG="${MSG}⏱ <b>Время:</b> ${START_FMT} → ${END_FMT} МСК (${DURATION_TEXT})${NL}"
           MSG="${MSG}🔗 <a href=\"${RUN_URL}\">Открыть в GitHub Actions</a>"

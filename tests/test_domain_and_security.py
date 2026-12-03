@@ -9,8 +9,8 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 
-from app.api.dependencies import RateLimiter
 from app.core.security import generate_session_token, hash_password, verify_password
+from app.db.redis_client import get_redis
 from app.main import app
 from app.models.enums import ExamType, GradeValue, StudentStatus, UserRole
 from app.models.grade_record import GradeRecord
@@ -32,6 +32,7 @@ from app.services.grade_rules import (
     select_effective_record,
     validate_grade_for_exam_type,
 )
+from tests.conftest import FakeAsyncRedis
 
 
 def test_argon2_password_hashing() -> None:
@@ -207,17 +208,9 @@ def test_httponly_cookie_csrf_and_security_headers() -> None:
         async def logout(self, _token, _user):
             return None
 
-    async def noop_rate_limit() -> None:
-        return None
-
+    fake_redis = FakeAsyncRedis()
     app.dependency_overrides[get_auth_service] = lambda: FakeAuthService()
-    for route in app.routes:
-        if getattr(route, "path", None) == "/api/auth/login":
-            dependant = getattr(route, "dependant", None)
-            if dependant is not None:
-                for d in dependant.dependencies:
-                    if isinstance(d.call, RateLimiter):
-                        app.dependency_overrides[d.call] = noop_rate_limit
+    app.dependency_overrides[get_redis] = lambda: fake_redis
 
     try:
         client = TestClient(

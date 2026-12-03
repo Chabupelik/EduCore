@@ -3,6 +3,7 @@ from app.repositories.base import BaseRepository
 from app.repositories.curriculum_repo import CurriculumRepository
 from app.repositories.department_repo import DepartmentRepository
 from app.repositories.discipline_repo import DisciplineRepository
+from app.repositories.grade_repo import GradeRecordRepository
 from app.repositories.group_repo import GroupRepository
 from app.repositories.specialty_repo import SpecialtyRepository
 from app.repositories.student_repo import StudentRepository
@@ -15,6 +16,7 @@ __all__ = [
     "CurriculumRepository",
     "DepartmentRepository",
     "DisciplineRepository",
+    "GradeRecordRepository",
     "GroupRepository",
     "SpecialtyRepository",
     "StudentRepository",

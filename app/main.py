@@ -20,7 +20,9 @@ from app.api.v1 import (
     curriculum,
     departments,
     disciplines,
+    grades,
     groups,
+    reports,
     specialties,
     students,
     teachers,
@@ -202,3 +204,5 @@ app.include_router(students.router, prefix=PREFIX)
 app.include_router(teachers.router, prefix=PREFIX)
 app.include_router(disciplines.router, prefix=PREFIX)
 app.include_router(curriculum.router, prefix=PREFIX)
+app.include_router(grades.router, prefix=PREFIX)
+app.include_router(reports.router, prefix=PREFIX)

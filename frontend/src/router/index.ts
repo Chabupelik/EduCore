@@ -1,7 +1,12 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
+import AuditLogsView from '../views/AuditLogsView.vue';
 import DashboardView from '../views/DashboardView.vue';
 import LoginView from '../views/LoginView.vue';
+import StructureView from '../views/StructureView.vue';
+import StudentsView from '../views/StudentsView.vue';
+import TeachersView from '../views/TeachersView.vue';
+import UsersView from '../views/UsersView.vue';
 
 const router = createRouter({
   history: createWebHistory(),
@@ -17,6 +22,36 @@ const router = createRouter({
       name: 'dashboard',
       component: DashboardView,
       meta: { requiresAuth: true },
+    },
+    {
+      path: '/structure',
+      name: 'structure',
+      component: StructureView,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/students',
+      name: 'students',
+      component: StudentsView,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/teachers',
+      name: 'teachers',
+      component: TeachersView,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/users',
+      name: 'users',
+      component: UsersView,
+      meta: { requiresAuth: true, requiresAdmin: true },
+    },
+    {
+      path: '/audit',
+      name: 'audit',
+      component: AuditLogsView,
+      meta: { requiresAuth: true, requiresAdmin: true },
     },
   ],
 });

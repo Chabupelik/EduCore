@@ -1,0 +1,23 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --app-canvas: #f1f5f9;
+  --app-card: #ffffff;
+  --app-card-subtle: #f8fafc;
+  --app-text: #0f172a;
+  --app-muted: #475569;
+  --app-hint: #94a3b8;
+  --app-border: #e2e8f0;
+}
+
+.dark {
+  --app-canvas: #090d16;
+  --app-card: #121824;
+  --app-card-subtle: #182030;
+  --app-text: #f8fafc;
+  --app-muted: #cbd5e1;
+  --app-hint: #64748b;
+  --app-border: #1e293b;
+}

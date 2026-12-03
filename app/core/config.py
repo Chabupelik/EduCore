@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     show_docs: bool = False
     secret_key: str = ""
     session_ttl_hours: int = 24
+    session_cookie_name: str = "educore_session"
+    cookie_secure: bool | None = None
+    cors_origins: str = ""
 
     initial_admin_username: str = ""
     initial_admin_password: str = ""
@@ -41,6 +44,10 @@ class Settings(BaseSettings):
     @property
     def redis_url(self) -> str:
         return f"redis://{self.redis_host}:{self.redis_port}/{self.redis_db}"
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
 
 @lru_cache

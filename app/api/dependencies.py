@@ -6,6 +6,7 @@ from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from starlette.requests import HTTPConnection
 
+from app.core.config import get_settings
 from app.db.redis_client import RedisClient
 from app.models.enums import UserRole
 from app.schemas.auth import SessionUser
@@ -34,11 +35,15 @@ def get_client_ip(request: HTTPConnection) -> str:
 
 
 def extract_session_token(
+    request: Request,
     credentials: Annotated[
         HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)
     ] = None,
     x_session_token: Annotated[str | None, Header(alias="X-Session-Token")] = None,
 ) -> str | None:
+    cookie_token = request.cookies.get(get_settings().session_cookie_name)
+    if cookie_token:
+        return cookie_token.strip()
     if credentials is not None and credentials.credentials:
         return credentials.credentials
     if x_session_token:

@@ -4,6 +4,7 @@ import logging
 import sys
 import time
 from contextlib import asynccontextmanager
+from urllib.parse import urlparse
 
 from fastapi import FastAPI, Request, Response, status
 from fastapi.exceptions import RequestValidationError
@@ -77,13 +78,56 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+if settings.cors_origins_list:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins_list,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=[
+            "Content-Type",
+            "X-Requested-With",
+            "X-Session-Token",
+            "Authorization",
+        ],
+    )
+
+
+def _get_request_host(request: Request) -> str:
+    forwarded_host = request.headers.get("x-forwarded-host")
+    if forwarded_host:
+        return forwarded_host.split(",")[0].strip().lower()
+    return request.headers.get("host", "").strip().lower()
+
+
+@app.middleware("http")
+async def csrf_and_security_headers_middleware(request: Request, call_next):
+    # CSRF protection for cookie-authenticated mutating browser requests:
+    # verify Origin / Referer matches host (or configured CORS origins) when sent by browser.
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        has_cookie = settings.session_cookie_name in request.cookies
+        origin = request.headers.get("origin")
+        referer = request.headers.get("referer")
+        source = origin or referer
+        if has_cookie and source:
+            parsed = urlparse(source)
+            source_origin = f"{parsed.scheme}://{parsed.netloc}".lower()
+            source_host = parsed.netloc.lower()
+            expected_host = _get_request_host(request)
+            allowed_origins = {o.lower() for o in settings.cors_origins_list}
+            if source_host != expected_host and source_origin not in allowed_origins:
+                return JSONResponse(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    content=ResponseError(
+                        message="Запрос отклонён проверкой источника (CSRF)"
+                    ).model_dump(),
+                )
+
+    response: Response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
 
 
 @app.middleware("http")

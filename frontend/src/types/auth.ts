@@ -13,7 +13,6 @@ export interface UserItem {
 }
 
 export interface AuthSessionResponse {
-  token: string;
   expires_in_seconds: number;
   user: UserItem;
 }

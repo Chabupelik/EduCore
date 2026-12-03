@@ -1,11 +1,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { authApi } from '../api/auth';
-import {
-  getStoredToken,
-  setStoredToken,
-  setUnauthorizedHandler,
-} from '../api/client';
+import { setUnauthorizedHandler } from '../api/client';
 import type { LoginPayload, SetupAdminPayload, UserItem } from '../types/auth';
 
 export const useAuthStore = defineStore('auth', () => {
@@ -22,7 +18,6 @@ export const useAuthStore = defineStore('auth', () => {
 
   function clearSession(): void {
     user.value = null;
-    setStoredToken(null);
   }
 
   async function init(): Promise<void> {
@@ -33,16 +28,13 @@ export const useAuthStore = defineStore('auth', () => {
 
     loading.value = true;
     try {
-      const token = getStoredToken();
-      if (token) {
-        try {
-          user.value = await authApi.getMe();
-          needsSetup.value = false;
-          initialized.value = true;
-          return;
-        } catch {
-          clearSession();
-        }
+      try {
+        user.value = await authApi.getMe(true);
+        needsSetup.value = false;
+        initialized.value = true;
+        return;
+      } catch {
+        clearSession();
       }
       const status = await authApi.getSetupStatus();
       needsSetup.value = status.needs_setup;
@@ -56,21 +48,19 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function login(payload: LoginPayload): Promise<void> {
     const res = await authApi.login(payload);
-    setStoredToken(res.token);
     user.value = res.user;
     needsSetup.value = false;
   }
 
   async function setupAdmin(payload: SetupAdminPayload): Promise<void> {
     const res = await authApi.setupAdmin(payload);
-    setStoredToken(res.token);
     user.value = res.user;
     needsSetup.value = false;
   }
 
   async function logout(): Promise<void> {
     try {
-      if (getStoredToken()) {
+      if (user.value !== null) {
         await authApi.logout();
       }
     } catch {

@@ -58,6 +58,5 @@ class CurrentUserResponse(BaseModel):
 
 
 class AuthSessionResponse(BaseModel):
-    token: str
     expires_in_seconds: int
     user: CurrentUserResponse

@@ -23,8 +23,10 @@ export const authApi = {
       skipUnauthorizedHandler: true,
     });
   },
-  getMe(): Promise<UserItem> {
-    return ApiClient.get<UserItem>('/api/auth/me');
+  getMe(skipUnauthorizedHandler = false): Promise<UserItem> {
+    return ApiClient.get<UserItem>('/api/auth/me', undefined, {
+      skipUnauthorizedHandler,
+    });
   },
   logout(): Promise<void> {
     return ApiClient.post<void>('/api/auth/logout');

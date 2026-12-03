@@ -1,31 +1,9 @@
-const TOKEN_STORAGE_KEY = 'educore-session-token';
-
 type UnauthorizedHandler = () => void;
 
 let onUnauthorizedCallback: UnauthorizedHandler | null = null;
 
 export function setUnauthorizedHandler(handler: UnauthorizedHandler): void {
   onUnauthorizedCallback = handler;
-}
-
-export function getStoredToken(): string | null {
-  try {
-    return localStorage.getItem(TOKEN_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function setStoredToken(token: string | null): void {
-  try {
-    if (token) {
-      localStorage.setItem(TOKEN_STORAGE_KEY, token);
-    } else {
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-    }
-  } catch {
-    // Ignore storage quota errors
-  }
 }
 
 export class ApiError extends Error {
@@ -62,13 +40,9 @@ function buildQueryString(params?: Record<string, string | number | undefined | 
 export class ApiClient {
   static async request<T>(url: string, options: RequestOptions = {}): Promise<T> {
     const headers: Record<string, string> = {
+      'X-Requested-With': 'XMLHttpRequest',
       ...(options.headers ?? {}),
     };
-
-    const token = getStoredToken();
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
 
     let body: BodyInit | undefined;
     if (options.body !== undefined) {
@@ -78,6 +52,7 @@ export class ApiClient {
 
     const res = await fetch(url, {
       method: options.method ?? 'GET',
+      credentials: 'same-origin',
       headers,
       body,
     });
@@ -147,12 +122,12 @@ export class ApiClient {
     fallbackFilename: string,
     params?: Record<string, string | number | undefined | null>,
   ): Promise<void> {
-    const headers: Record<string, string> = {};
-    const token = getStoredToken();
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
-    const res = await fetch(`${url}${buildQueryString(params)}`, { headers });
+    const res = await fetch(`${url}${buildQueryString(params)}`, {
+      credentials: 'same-origin',
+      headers: {
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+    });
     if (res.status === 401) {
       onUnauthorizedCallback?.();
       throw new ApiError('Сессия истекла', 401);

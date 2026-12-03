@@ -120,7 +120,7 @@ class AuthService:
         self.redis = redis_client
         self.ttl_seconds = max(get_settings().session_ttl_hours, 1) * 3600
 
-    async def _create_session(self, user: User) -> AuthSessionResponse:
+    async def _create_session(self, user: User) -> tuple[str, AuthSessionResponse]:
         token = generate_session_token()
         session_user = SessionUser(
             id=user.id,
@@ -141,8 +141,7 @@ class AuthService:
             pipe.expire(set_key, self.ttl_seconds)
             await pipe.execute()
 
-        return AuthSessionResponse(
-            token=token,
+        return token, AuthSessionResponse(
             expires_in_seconds=self.ttl_seconds,
             user=to_current_user_response(user),
         )
@@ -151,7 +150,9 @@ class AuthService:
         total = await self.user_repo.count_all()
         return SetupStatusResponse(needs_setup=total == 0)
 
-    async def setup_initial_admin(self, body: SetupAdminRequest) -> AuthSessionResponse:
+    async def setup_initial_admin(
+        self, body: SetupAdminRequest
+    ) -> tuple[str, AuthSessionResponse]:
         if await self.user_repo.count_all() > 0:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -181,7 +182,7 @@ class AuthService:
         await self.user_repo.refresh(user)
         return await self._create_session(user)
 
-    async def login(self, body: LoginRequest) -> AuthSessionResponse:
+    async def login(self, body: LoginRequest) -> tuple[str, AuthSessionResponse]:
         user = await self.user_repo.get_by_username(body.username.strip())
         if user is None or not verify_password(body.password, user.password_hash):
             raise HTTPException(

@@ -3,10 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        const saved = localStorage.getItem('educore-color-scheme');
+        const meta = document.querySelector('meta[name="color-scheme"]');
+        if (meta) {
+          meta.content = saved === 'light' || saved === 'dark' ? saved : 'light dark';
+        }
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const isDark = saved === 'dark' || (saved !== 'light' && prefersDark);
+        document.documentElement.classList.toggle('dark', isDark);
+      } catch {}
+    </script>
     <title>EduCore — Учебная часть</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body class="bg-app-canvas text-app-text antialiased font-sans min-h-screen m-0 p-0">
     <div id="app" class="min-h-screen w-full"></div>

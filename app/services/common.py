@@ -1,14 +1,10 @@
 from __future__ import annotations
 
-from typing import TypeVar
-
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.base import BaseRepository
-
-T = TypeVar("T")
 
 
 def clean_optional_str(value: str | None) -> str | None:
@@ -18,7 +14,7 @@ def clean_optional_str(value: str | None) -> str | None:
     return stripped or None
 
 
-def require_found(instance: T | None, detail: str) -> T:
+def require_found[T](instance: T | None, detail: str) -> T:
     if instance is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -38,7 +34,7 @@ async def commit_or_conflict(session: AsyncSession, conflict_detail: str) -> Non
         ) from err
 
 
-async def delete_or_conflict(
+async def delete_or_conflict[T](
     session: AsyncSession,
     repo: BaseRepository[T],
     instance: T,

@@ -14,7 +14,18 @@ from sqlalchemy import text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api.dependencies import get_client_ip
-from app.api.v1 import audit, auth, users
+from app.api.v1 import (
+    audit,
+    auth,
+    curriculum,
+    departments,
+    disciplines,
+    groups,
+    specialties,
+    students,
+    teachers,
+    users,
+)
 from app.core.config import get_settings
 from app.db.database import AsyncSessionLocal, DbSession, engine
 from app.db.redis_client import RedisClient, close_redis_pool, get_raw_redis_client
@@ -184,3 +195,10 @@ PREFIX = "/api"
 app.include_router(auth.router, prefix=PREFIX)
 app.include_router(users.router, prefix=PREFIX)
 app.include_router(audit.router, prefix=PREFIX)
+app.include_router(departments.router, prefix=PREFIX)
+app.include_router(specialties.router, prefix=PREFIX)
+app.include_router(groups.router, prefix=PREFIX)
+app.include_router(students.router, prefix=PREFIX)
+app.include_router(teachers.router, prefix=PREFIX)
+app.include_router(disciplines.router, prefix=PREFIX)
+app.include_router(curriculum.router, prefix=PREFIX)

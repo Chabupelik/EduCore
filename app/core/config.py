@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     app_name: str = "EduCore"
     show_docs: bool = False
     secret_key: str = ""
+    session_ttl_hours: int = 24
+
+    initial_admin_username: str = ""
+    initial_admin_password: str = ""
 
     postgres_user: str = "educore"
     postgres_password: str = "postgres"

@@ -78,11 +78,36 @@ class FakeAsyncRedis:
     async def get(self, key: str) -> str | None:
         return self.kv.get(key)
 
-    async def set(self, key: str, value: str, ex: int | None = None) -> bool:
+    async def set(
+        self,
+        key: str,
+        value: str,
+        ex: int | None = None,
+        nx: bool = False,
+    ) -> bool:
+        if nx and key in self.kv:
+            return False
         self.kv[key] = value
         if ex is not None:
             self.ttls[key] = ex
         return True
+
+    async def eval(
+        self,
+        script: str,
+        numkeys: int,
+        *keys_and_args: Any,
+    ) -> int:
+        _ = script
+        if numkeys == 1 and len(keys_and_args) >= 2:
+            lock_key = str(keys_and_args[0])
+            owner = str(keys_and_args[1])
+            if self.kv.get(lock_key) == owner:
+                del self.kv[lock_key]
+                self.ttls.pop(lock_key, None)
+                return 1
+            return 0
+        return 0
 
     async def delete(self, *keys: str) -> int:
         removed = 0

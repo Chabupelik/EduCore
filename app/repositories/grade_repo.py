@@ -17,13 +17,22 @@ class GradeRecordRepository(BaseRepository[GradeRecord]):
     model = GradeRecord
 
     async def get_by_key(
-        self, student_id: int, curriculum_item_id: int, attempt: int
+        self,
+        student_id: int,
+        curriculum_item_id: int,
+        attempt: int,
+        *,
+        for_update: bool = False,
     ) -> GradeRecord | None:
         stmt = select(GradeRecord).where(
             GradeRecord.student_id == student_id,
             GradeRecord.curriculum_item_id == curriculum_item_id,
             GradeRecord.attempt == attempt,
         )
+        if for_update:
+            bind = self.session.get_bind()
+            if bind is not None and bind.dialect.name == "postgresql":
+                stmt = stmt.with_for_update()
         return (await self.session.execute(stmt)).scalar_one_or_none()
 
     async def get_max_attempt(self, student_id: int, curriculum_item_id: int) -> int:

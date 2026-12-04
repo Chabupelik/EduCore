@@ -20,6 +20,16 @@ class UserRepository(BaseRepository[User]):
         result = await self.session.execute(stmt)
         return int(result.scalar_one())
 
+    async def lock_active_admins_for_update(self) -> None:
+        bind = self.session.get_bind()
+        if bind is not None and bind.dialect.name == "postgresql":
+            stmt = (
+                select(User.id)
+                .where(User.role == UserRole.admin.value, User.is_active.is_(True))
+                .with_for_update()
+            )
+            await self.session.execute(stmt)
+
     async def count_active_admins(self) -> int:
         stmt = (
             select(func.count())

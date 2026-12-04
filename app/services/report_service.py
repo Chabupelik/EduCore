@@ -3,11 +3,15 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Annotated
 
+import redis.asyncio as redis
 from fastapi import Depends, HTTPException, status
+from pydantic import TypeAdapter
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import REPORTS_NS, VersionedCache
 from app.db.database import DbSession
+from app.db.redis_client import RedisClient
 from app.models.curriculum import CurriculumItem
 from app.models.department import Department
 from app.models.discipline import Discipline
@@ -67,11 +71,23 @@ def _calc_rate(numerator: int, denominator: int) -> float | None:
     return round((numerator / denominator) * 100, 1)
 
 
+_DASH_ADAPTER = TypeAdapter(DashboardSummaryResponse)
+_GRADEBOOK_ADAPTER = TypeAdapter(StudentGradebookReportResponse)
+_GROUP_SUMMARY_ADAPTER = TypeAdapter(GroupSummaryReportResponse)
+_DEBTS_ADAPTER = TypeAdapter(DebtsReportResponse)
+_DEPS_SUMMARY_ADAPTER = TypeAdapter(DepartmentsSummaryReportResponse)
+
+
 class ReportService:
     """Аналитика и формирование выходных отчётов учебной части."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        redis_client: redis.Redis | None = None,
+    ) -> None:
         self.session = session
+        self.cache = VersionedCache(redis_client)
         self.department_repo = DepartmentRepository(session)
         self.specialty_repo = SpecialtyRepository(session)
         self.group_repo = GroupRepository(session)
@@ -82,64 +98,95 @@ class ReportService:
         self.grade_repo = GradeRecordRepository(session)
 
     async def get_dashboard_summary(self) -> DashboardSummaryResponse:
-        deps = int(
-            (
-                await self.session.execute(select(func.count()).select_from(Department))
-            ).scalar_one()
-        )
-        specs = int(
-            (
-                await self.session.execute(select(func.count()).select_from(Specialty))
-            ).scalar_one()
-        )
-        groups = int(
-            (
-                await self.session.execute(select(func.count()).select_from(Group))
-            ).scalar_one()
-        )
-        active_students = int(
-            (
-                await self.session.execute(
-                    select(func.count())
-                    .select_from(Student)
-                    .where(Student.status == StudentStatus.active.value)
-                )
-            ).scalar_one()
-        )
-        teachers = int(
-            (
-                await self.session.execute(select(func.count()).select_from(Teacher))
-            ).scalar_one()
-        )
-        disciplines = int(
-            (
-                await self.session.execute(select(func.count()).select_from(Discipline))
-            ).scalar_one()
-        )
+        async def _compute() -> DashboardSummaryResponse:
+            deps = int(
+                (
+                    await self.session.execute(
+                        select(func.count()).select_from(Department)
+                    )
+                ).scalar_one()
+            )
+            specs = int(
+                (
+                    await self.session.execute(
+                        select(func.count()).select_from(Specialty)
+                    )
+                ).scalar_one()
+            )
+            groups = int(
+                (
+                    await self.session.execute(select(func.count()).select_from(Group))
+                ).scalar_one()
+            )
+            active_students = int(
+                (
+                    await self.session.execute(
+                        select(func.count())
+                        .select_from(Student)
+                        .where(Student.status == StudentStatus.active.value)
+                    )
+                ).scalar_one()
+            )
+            teachers = int(
+                (
+                    await self.session.execute(
+                        select(func.count()).select_from(Teacher)
+                    )
+                ).scalar_one()
+            )
+            disciplines = int(
+                (
+                    await self.session.execute(
+                        select(func.count()).select_from(Discipline)
+                    )
+                ).scalar_one()
+            )
 
-        debts_report = await self.get_debts_report()
-        all_grades = await self.grade_repo.list_all_for_reports()
-        latest_by_pair: dict[tuple[int, int], list[GradeRecord]] = defaultdict(list)
-        for rec, *_ in all_grades:
-            latest_by_pair[(rec.student_id, rec.curriculum_item_id)].append(rec)
-        effective_grades = [
-            eff.grade
-            for recs in latest_by_pair.values()
-            if (eff := select_effective_record(recs)) is not None
-        ]
+            debts_report = await self.get_debts_report()
+            all_grades = await self.grade_repo.list_all_for_reports()
+            latest_by_pair: dict[tuple[int, int], list[GradeRecord]] = defaultdict(list)
+            for rec, *_ in all_grades:
+                latest_by_pair[(rec.student_id, rec.curriculum_item_id)].append(rec)
+            effective_grades = [
+                eff.grade
+                for recs in latest_by_pair.values()
+                if (eff := select_effective_record(recs)) is not None
+            ]
 
-        return DashboardSummaryResponse(
-            departments_count=deps,
-            specialties_count=specs,
-            groups_count=groups,
-            active_students_count=active_students,
-            teachers_count=teachers,
-            disciplines_count=disciplines,
-            debts_count=debts_report.total_debts,
-            average_gpa=_calc_gpa(effective_grades),
+            return DashboardSummaryResponse(
+                departments_count=deps,
+                specialties_count=specs,
+                groups_count=groups,
+                active_students_count=active_students,
+                teachers_count=teachers,
+                disciplines_count=disciplines,
+                debts_count=debts_report.total_debts,
+                average_gpa=_calc_gpa(effective_grades),
+            )
+
+        return await self.cache.get_or_compute(
+            namespace=REPORTS_NS,
+            subkey="dashboard",
+            ttl_seconds=120,
+            adapter=_DASH_ADAPTER,
+            compute=_compute,
         )
 
     async def get_student_gradebook(
+        self, student_id: int, semester: int | None = None
+    ) -> StudentGradebookReportResponse:
+        async def _compute() -> StudentGradebookReportResponse:
+            return await self._build_student_gradebook(student_id, semester)
+
+        return await self.cache.get_or_compute(
+            namespace=REPORTS_NS,
+            subkey=f"gradebook:{student_id}:sem={semester}",
+            ttl_seconds=120,
+            adapter=_GRADEBOOK_ADAPTER,
+            compute=_compute,
+        )
+
+    async def _build_student_gradebook(
         self, student_id: int, semester: int | None = None
     ) -> StudentGradebookReportResponse:
         student, group, spec, dep = require_found(
@@ -343,6 +390,20 @@ class ReportService:
     async def get_group_summary(
         self, group_id: int, semester: int | None = None
     ) -> GroupSummaryReportResponse:
+        async def _compute() -> GroupSummaryReportResponse:
+            return await self._build_group_summary(group_id, semester)
+
+        return await self.cache.get_or_compute(
+            namespace=REPORTS_NS,
+            subkey=f"group_summary:{group_id}:sem={semester}",
+            ttl_seconds=120,
+            adapter=_GROUP_SUMMARY_ADAPTER,
+            compute=_compute,
+        )
+
+    async def _build_group_summary(
+        self, group_id: int, semester: int | None = None
+    ) -> GroupSummaryReportResponse:
         group, spec, dep, _ = require_found(
             await self.group_repo.get_enriched(group_id),
             "Группа не найдена",
@@ -427,6 +488,30 @@ class ReportService:
         )
 
     async def get_debts_report(
+        self,
+        *,
+        department_id: int | None = None,
+        specialty_id: int | None = None,
+        group_id: int | None = None,
+        semester: int | None = None,
+    ) -> DebtsReportResponse:
+        async def _compute() -> DebtsReportResponse:
+            return await self._build_debts_report(
+                department_id=department_id,
+                specialty_id=specialty_id,
+                group_id=group_id,
+                semester=semester,
+            )
+
+        return await self.cache.get_or_compute(
+            namespace=REPORTS_NS,
+            subkey=f"debts:dep={department_id}:sp={specialty_id}:grp={group_id}:sem={semester}",
+            ttl_seconds=120,
+            adapter=_DEBTS_ADAPTER,
+            compute=_compute,
+        )
+
+    async def _build_debts_report(
         self,
         *,
         department_id: int | None = None,
@@ -539,6 +624,20 @@ class ReportService:
     async def get_departments_summary(
         self, semester: int | None = None
     ) -> DepartmentsSummaryReportResponse:
+        async def _compute() -> DepartmentsSummaryReportResponse:
+            return await self._build_departments_summary(semester)
+
+        return await self.cache.get_or_compute(
+            namespace=REPORTS_NS,
+            subkey=f"deps_summary:sem={semester}",
+            ttl_seconds=120,
+            adapter=_DEPS_SUMMARY_ADAPTER,
+            compute=_compute,
+        )
+
+    async def _build_departments_summary(
+        self, semester: int | None = None
+    ) -> DepartmentsSummaryReportResponse:
         specs = await self.specialty_repo.list_with_departments()
         groups = await self.group_repo.list_enriched()
         students = await self.student_repo.list_enriched(
@@ -602,8 +701,8 @@ class ReportService:
         return DepartmentsSummaryReportResponse(semester=semester, items=items)
 
 
-def get_report_service(session: DbSession) -> ReportService:
-    return ReportService(session)
+def get_report_service(session: DbSession, redis: RedisClient) -> ReportService:
+    return ReportService(session, redis_client=redis)
 
 
 ReportSrv = Annotated[ReportService, Depends(get_report_service)]

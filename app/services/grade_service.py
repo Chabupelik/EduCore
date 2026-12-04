@@ -3,10 +3,18 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Annotated
 
+import redis.asyncio as redis
 from fastapi import Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import (
+    REPORTS_NS,
+    VersionedCache,
+    distributed_mutex,
+    pg_advisory_xact_lock,
+)
 from app.db.database import DbSession
+from app.db.redis_client import RedisClient
 from app.models.curriculum import CurriculumItem
 from app.models.discipline import Discipline
 from app.models.enums import ExamType, GradeValue
@@ -76,8 +84,14 @@ def _grade_response(
 class GradeService:
     """Управление записями зачётной книжки и экзаменационными ведомостями."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        redis_client: redis.Redis | None = None,
+    ) -> None:
         self.session = session
+        self.redis = redis_client
+        self.cache = VersionedCache(redis_client)
         self.grade_repo = GradeRecordRepository(session)
         self.student_repo = StudentRepository(session)
         self.group_repo = GroupRepository(session)
@@ -128,47 +142,55 @@ class GradeService:
         )
         validate_grade_for_exam_type(item.exam_type, body.grade)
 
-        if body.attempt is None:
-            attempt = (
-                await self.grade_repo.get_max_attempt(
-                    body.student_id, body.curriculum_item_id
+        lock_name = f"grade_write:{body.student_id}:{body.curriculum_item_id}"
+        async with distributed_mutex(self.redis, lock_name):
+            await pg_advisory_xact_lock(self.session, lock_name)
+            if body.attempt is None:
+                attempt = (
+                    await self.grade_repo.get_max_attempt(
+                        body.student_id, body.curriculum_item_id
+                    )
+                    + 1
                 )
-                + 1
-            )
-        else:
-            attempt = body.attempt
-            existing = await self.grade_repo.get_by_key(
-                body.student_id, body.curriculum_item_id, attempt
-            )
-            if existing is not None:
-                raise HTTPException(
-                    status_code=status.HTTP_409_CONFLICT,
-                    detail=f"Запись для попытки №{attempt} уже существует",
+            else:
+                attempt = body.attempt
+                existing = await self.grade_repo.get_by_key(
+                    body.student_id,
+                    body.curriculum_item_id,
+                    attempt,
+                    for_update=True,
                 )
+                if existing is not None:
+                    raise HTTPException(
+                        status_code=status.HTTP_409_CONFLICT,
+                        detail=f"Запись для попытки №{attempt} уже существует",
+                    )
 
-        record = GradeRecord(
-            student_id=student.id,
-            curriculum_item_id=item.id,
-            teacher_id=body.teacher_id,
-            grade=body.grade.value,
-            exam_date=body.exam_date,
-            attempt=attempt,
-        )
-        self.grade_repo.add(record)
-        await self.grade_repo.flush()
-        self.audit.record(
-            actor=actor,
-            action="create",
-            entity_type="grade_record",
-            entity_id=record.id,
-            details=(
-                f"student={student.record_book_number}, "
-                f"disc={disc.name}, grade={record.grade}, attempt={attempt}"
-            ),
-        )
-        await commit_or_conflict(
-            self.session, "Запись с таким номером попытки уже существует"
-        )
+            record = GradeRecord(
+                student_id=student.id,
+                curriculum_item_id=item.id,
+                teacher_id=body.teacher_id,
+                grade=body.grade.value,
+                exam_date=body.exam_date,
+                attempt=attempt,
+            )
+            self.grade_repo.add(record)
+            await self.grade_repo.flush()
+            self.audit.record(
+                actor=actor,
+                action="create",
+                entity_type="grade_record",
+                entity_id=record.id,
+                details=(
+                    f"student={student.record_book_number}, "
+                    f"disc={disc.name}, grade={record.grade}, attempt={attempt}"
+                ),
+            )
+            await commit_or_conflict(
+                self.session, "Запись с таким номером попытки уже существует"
+            )
+
+        await self.cache.invalidate(REPORTS_NS)
         row = require_found(
             await self.grade_repo.get_enriched(record.id),
             "Запись оценки не найдена",
@@ -218,6 +240,7 @@ class GradeService:
         await commit_or_conflict(
             self.session, "Запись с таким номером попытки уже существует"
         )
+        await self.cache.invalidate(REPORTS_NS)
         row = require_found(
             await self.grade_repo.get_enriched(record.id),
             "Запись оценки не найдена",
@@ -238,6 +261,7 @@ class GradeService:
         )
         await self.grade_repo.delete(record)
         await self.session.commit()
+        await self.cache.invalidate(REPORTS_NS)
 
     async def get_group_sheet_context(
         self, group_id: int, curriculum_item_id: int
@@ -340,42 +364,50 @@ class GradeService:
             seen_keys.add(key)
             validate_grade_for_exam_type(item.exam_type, entry.grade)
 
+        sheet_lock = f"grade_sheet:{group.id}:{item.id}"
         saved_ids: list[int] = []
-        for entry in body.entries:
-            existing = await self.grade_repo.get_by_key(
-                entry.student_id, item.id, entry.attempt
-            )
-            if existing is not None:
-                existing.teacher_id = body.teacher_id
-                existing.grade = entry.grade.value
-                existing.exam_date = body.exam_date
-                saved_ids.append(existing.id)
-            else:
-                new_rec = GradeRecord(
-                    student_id=entry.student_id,
-                    curriculum_item_id=item.id,
-                    teacher_id=body.teacher_id,
-                    grade=entry.grade.value,
-                    exam_date=body.exam_date,
-                    attempt=entry.attempt,
+        async with distributed_mutex(self.redis, sheet_lock):
+            await pg_advisory_xact_lock(self.session, sheet_lock)
+            for entry in body.entries:
+                existing = await self.grade_repo.get_by_key(
+                    entry.student_id,
+                    item.id,
+                    entry.attempt,
+                    for_update=True,
                 )
-                self.grade_repo.add(new_rec)
-                await self.grade_repo.flush()
-                saved_ids.append(new_rec.id)
+                if existing is not None:
+                    existing.teacher_id = body.teacher_id
+                    existing.grade = entry.grade.value
+                    existing.exam_date = body.exam_date
+                    saved_ids.append(existing.id)
+                else:
+                    new_rec = GradeRecord(
+                        student_id=entry.student_id,
+                        curriculum_item_id=item.id,
+                        teacher_id=body.teacher_id,
+                        grade=entry.grade.value,
+                        exam_date=body.exam_date,
+                        attempt=entry.attempt,
+                    )
+                    self.grade_repo.add(new_rec)
+                    await self.grade_repo.flush()
+                    saved_ids.append(new_rec.id)
 
-        self.audit.record(
-            actor=actor,
-            action="batch_grade_sheet",
-            entity_type="grade_record",
-            entity_id=item.id,
-            details=(
-                f"group={group.name}, disc={disc.name}, "
-                f"sem={item.semester}, count={len(body.entries)}"
-            ),
-        )
-        await commit_or_conflict(
-            self.session, "Конфликт при сохранении ведомости группы"
-        )
+            self.audit.record(
+                actor=actor,
+                action="batch_grade_sheet",
+                entity_type="grade_record",
+                entity_id=item.id,
+                details=(
+                    f"group={group.name}, disc={disc.name}, "
+                    f"sem={item.semester}, count={len(body.entries)}"
+                ),
+            )
+            await commit_or_conflict(
+                self.session, "Конфликт при сохранении ведомости группы"
+            )
+
+        await self.cache.invalidate(REPORTS_NS)
 
         all_group_rows = await self.grade_repo.list_enriched(
             group_id=group.id, curriculum_item_id=item.id
@@ -386,8 +418,8 @@ class GradeService:
         ]
 
 
-def get_grade_service(session: DbSession) -> GradeService:
-    return GradeService(session)
+def get_grade_service(session: DbSession, redis: RedisClient) -> GradeService:
+    return GradeService(session, redis_client=redis)
 
 
 GradeSrv = Annotated[GradeService, Depends(get_grade_service)]

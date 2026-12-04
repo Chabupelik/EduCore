@@ -7,6 +7,7 @@ import redis.asyncio as redis
 from fastapi import Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import distributed_mutex, pg_advisory_xact_lock
 from app.core.config import get_settings
 from app.core.security import (
     generate_session_token,
@@ -61,14 +62,15 @@ def to_current_user_response(user: User) -> CurrentUserResponse:
 
 
 async def invalidate_user_sessions(user_id: int, redis_client: redis.Redis) -> None:
-    """Удаление всех активных сессий пользователя из Redis."""
-    set_key = _user_sessions_key(user_id)
-    tokens = await redis_client.smembers(set_key)
-    async with redis_client.pipeline(transaction=True) as pipe:
-        for token in tokens:
-            pipe.delete(_session_key(token))
-        pipe.delete(set_key)
-        await pipe.execute()
+    """Атомарное удаление всех активных сессий пользователя с блокировкой от гонок."""
+    async with distributed_mutex(redis_client, f"auth:user_sessions:{user_id}"):
+        set_key = _user_sessions_key(user_id)
+        tokens = await redis_client.smembers(set_key)
+        async with redis_client.pipeline(transaction=True) as pipe:
+            for token in tokens:
+                pipe.delete(_session_key(token))
+            pipe.delete(set_key)
+            await pipe.execute()
 
 
 async def ensure_initial_admin(session: AsyncSession) -> None:
@@ -131,15 +133,16 @@ class AuthService:
             role=UserRole(user.role),
         )
         set_key = _user_sessions_key(user.id)
-        async with self.redis.pipeline(transaction=True) as pipe:
-            pipe.set(
-                _session_key(token),
-                session_user.model_dump_json(),
-                ex=self.ttl_seconds,
-            )
-            pipe.sadd(set_key, token)
-            pipe.expire(set_key, self.ttl_seconds)
-            await pipe.execute()
+        async with distributed_mutex(self.redis, f"auth:user_sessions:{user.id}"):
+            async with self.redis.pipeline(transaction=True) as pipe:
+                pipe.set(
+                    _session_key(token),
+                    session_user.model_dump_json(),
+                    ex=self.ttl_seconds,
+                )
+                pipe.sadd(set_key, token)
+                pipe.expire(set_key, self.ttl_seconds)
+                await pipe.execute()
 
         return token, AuthSessionResponse(
             expires_in_seconds=self.ttl_seconds,
@@ -153,33 +156,35 @@ class AuthService:
     async def setup_initial_admin(
         self, body: SetupAdminRequest
     ) -> tuple[str, AuthSessionResponse]:
-        if await self.user_repo.count_all() > 0:
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Первоначальная настройка уже выполнена",
-            )
+        async with distributed_mutex(self.redis, "auth:setup_admin"):
+            await pg_advisory_xact_lock(self.session, "auth:setup_admin")
+            if await self.user_repo.count_all() > 0:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Первоначальная настройка уже выполнена",
+                )
 
-        user = User(
-            username=body.username.strip(),
-            last_name=body.last_name.strip(),
-            first_name=body.first_name.strip(),
-            middle_name=body.middle_name.strip() if body.middle_name else None,
-            password_hash=hash_password(body.password),
-            role=UserRole.admin.value,
-            is_active=True,
-        )
-        self.user_repo.add(user)
-        await self.user_repo.flush()
-        self.audit_service.record(
-            actor=None,
-            username_override=user.username,
-            action="setup_admin",
-            entity_type="user",
-            entity_id=user.id,
-            details="Создан первый администратор через веб-интерфейс",
-        )
-        await self.session.commit()
-        await self.user_repo.refresh(user)
+            user = User(
+                username=body.username.strip(),
+                last_name=body.last_name.strip(),
+                first_name=body.first_name.strip(),
+                middle_name=body.middle_name.strip() if body.middle_name else None,
+                password_hash=hash_password(body.password),
+                role=UserRole.admin.value,
+                is_active=True,
+            )
+            self.user_repo.add(user)
+            await self.user_repo.flush()
+            self.audit_service.record(
+                actor=None,
+                username_override=user.username,
+                action="setup_admin",
+                entity_type="user",
+                entity_id=user.id,
+                details="Создан первый администратор через веб-интерфейс",
+            )
+            await self.session.commit()
+            await self.user_repo.refresh(user)
         return await self._create_session(user)
 
     async def login(self, body: LoginRequest) -> tuple[str, AuthSessionResponse]:
@@ -278,16 +283,17 @@ class AuthService:
         )
         await self.session.commit()
 
-        # Инвалидируем все прочие сессии, кроме текущей.
-        set_key = _user_sessions_key(user.id)
-        tokens = await self.redis.smembers(set_key)
-        other_tokens = [t for t in tokens if t != current_token]
-        if other_tokens:
-            async with self.redis.pipeline(transaction=True) as pipe:
-                for t in other_tokens:
-                    pipe.delete(_session_key(t))
-                    pipe.srem(set_key, t)
-                await pipe.execute()
+        # Инвалидируем все прочие сессии под по-пользовательским мьютексом.
+        async with distributed_mutex(self.redis, f"auth:user_sessions:{user.id}"):
+            set_key = _user_sessions_key(user.id)
+            tokens = await self.redis.smembers(set_key)
+            other_tokens = [t for t in tokens if t != current_token]
+            if other_tokens:
+                async with self.redis.pipeline(transaction=True) as pipe:
+                    for t in other_tokens:
+                        pipe.delete(_session_key(t))
+                        pipe.srem(set_key, t)
+                    await pipe.execute()
 
 
 def get_auth_service(session: DbSession, redis: RedisClient) -> AuthService:

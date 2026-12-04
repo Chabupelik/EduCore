@@ -21,6 +21,7 @@ class UserRepository(BaseRepository[User]):
         return int(result.scalar_one())
 
     async def lock_active_admins_for_update(self) -> None:
+        """На PostgreSQL блокирует строки активных админов на время транзакции."""
         bind = self.session.get_bind()
         if bind is not None and bind.dialect.name == "postgresql":
             stmt = (

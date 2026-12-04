@@ -79,6 +79,7 @@ async def ensure_initial_admin(session: AsyncSession) -> None:
     if not settings.initial_admin_username or not settings.initial_admin_password:
         return
 
+    await pg_advisory_xact_lock(session, "auth:setup_admin")
     user_repo = UserRepository(session)
     if await user_repo.count_all() > 0:
         return

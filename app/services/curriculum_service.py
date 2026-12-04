@@ -2,10 +2,14 @@ from __future__ import annotations
 
 from typing import Annotated
 
+import redis.asyncio as redis
 from fastapi import Depends, HTTPException, status
+from pydantic import TypeAdapter
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import CATALOG_NS, REPORTS_NS, VersionedCache
 from app.db.database import DbSession
+from app.db.redis_client import RedisClient
 from app.models.curriculum import CurriculumItem
 from app.models.discipline import Discipline
 from app.models.enums import ExamType
@@ -42,11 +46,19 @@ def _curriculum_response(
     )
 
 
+_CURRICULUM_LIST_ADAPTER = TypeAdapter(list[CurriculumResponse])
+
+
 class CurriculumService:
     """Управление учебными планами специальностей."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        redis_client: redis.Redis | None = None,
+    ) -> None:
         self.session = session
+        self.cache = VersionedCache(redis_client)
         self.curriculum_repo = CurriculumRepository(session)
         self.specialty_repo = SpecialtyRepository(session)
         self.discipline_repo = DisciplineRepository(session)
@@ -59,12 +71,21 @@ class CurriculumService:
         discipline_id: int | None = None,
         semester: int | None = None,
     ) -> list[CurriculumResponse]:
-        rows = await self.curriculum_repo.list_enriched(
-            specialty_id=specialty_id,
-            discipline_id=discipline_id,
-            semester=semester,
+        async def _compute() -> list[CurriculumResponse]:
+            rows = await self.curriculum_repo.list_enriched(
+                specialty_id=specialty_id,
+                discipline_id=discipline_id,
+                semester=semester,
+            )
+            return [_curriculum_response(item, spec, disc) for item, spec, disc in rows]
+
+        return await self.cache.get_or_compute(
+            namespace=CATALOG_NS,
+            subkey=f"curriculum:sp={specialty_id}:disc={discipline_id}:sem={semester}",
+            ttl_seconds=300,
+            adapter=_CURRICULUM_LIST_ADAPTER,
+            compute=_compute,
         )
-        return [_curriculum_response(item, spec, disc) for item, spec, disc in rows]
 
     async def create_item(
         self, body: CurriculumCreateRequest, actor: SessionUser
@@ -106,6 +127,7 @@ class CurriculumService:
             self.session,
             "Запись учебного плана для этой специальности, дисциплины и семестра уже существует",
         )
+        await self.cache.invalidate(CATALOG_NS, REPORTS_NS)
         row = require_found(
             await self.curriculum_repo.get_enriched(item.id),
             "Запись учебного плана не найдена",
@@ -164,6 +186,7 @@ class CurriculumService:
             self.session,
             "Запись учебного плана для этой специальности, дисциплины и семестра уже существует",
         )
+        await self.cache.invalidate(CATALOG_NS, REPORTS_NS)
         row = require_found(
             await self.curriculum_repo.get_enriched(item.id),
             "Запись учебного плана не найдена",
@@ -188,10 +211,11 @@ class CurriculumService:
             item,
             "Нельзя удалить пункт учебного плана, по которому выставлены оценки",
         )
+        await self.cache.invalidate(CATALOG_NS, REPORTS_NS)
 
 
-def get_curriculum_service(session: DbSession) -> CurriculumService:
-    return CurriculumService(session)
+def get_curriculum_service(session: DbSession, redis: RedisClient) -> CurriculumService:
+    return CurriculumService(session, redis_client=redis)
 
 
 CurriculumSrv = Annotated[CurriculumService, Depends(get_curriculum_service)]

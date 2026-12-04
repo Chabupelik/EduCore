@@ -2,10 +2,13 @@ from __future__ import annotations
 
 from typing import Annotated
 
+import redis.asyncio as redis
 from fastapi import Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import CATALOG_NS, REPORTS_NS, VersionedCache
 from app.db.database import DbSession
+from app.db.redis_client import RedisClient
 from app.models.department import Department
 from app.models.enums import StudentStatus
 from app.models.group import Group
@@ -57,8 +60,13 @@ def _student_response(
 class StudentService:
     """Управление контингентом студентов."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        redis_client: redis.Redis | None = None,
+    ) -> None:
         self.session = session
+        self.cache = VersionedCache(redis_client)
         self.student_repo = StudentRepository(session)
         self.group_repo = GroupRepository(session)
         self.audit = AuditService(AuditRepository(session))
@@ -122,6 +130,7 @@ class StudentService:
         await commit_or_conflict(
             self.session, "Студент с таким номером зачётной книжки уже существует"
         )
+        await self.cache.invalidate(CATALOG_NS, REPORTS_NS)
         row = require_found(
             await self.student_repo.get_enriched(student.id),
             "Студент не найден",
@@ -169,6 +178,7 @@ class StudentService:
         await commit_or_conflict(
             self.session, "Студент с таким номером зачётной книжки уже существует"
         )
+        await self.cache.invalidate(CATALOG_NS, REPORTS_NS)
         row = require_found(
             await self.student_repo.get_enriched(student.id),
             "Студент не найден",
@@ -193,10 +203,11 @@ class StudentService:
             student,
             "Нельзя удалить студента, у которого есть записи в зачётной книжке",
         )
+        await self.cache.invalidate(CATALOG_NS, REPORTS_NS)
 
 
-def get_student_service(session: DbSession) -> StudentService:
-    return StudentService(session)
+def get_student_service(session: DbSession, redis: RedisClient) -> StudentService:
+    return StudentService(session, redis_client=redis)
 
 
 StudentSrv = Annotated[StudentService, Depends(get_student_service)]

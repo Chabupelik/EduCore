@@ -2,10 +2,14 @@ from __future__ import annotations
 
 from typing import Annotated
 
+import redis.asyncio as redis
 from fastapi import Depends, HTTPException, status
+from pydantic import TypeAdapter
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import CATALOG_NS, REPORTS_NS, VersionedCache
 from app.db.database import DbSession
+from app.db.redis_client import RedisClient
 from app.models.department import Department
 from app.models.discipline import Discipline
 from app.models.group import Group
@@ -108,11 +112,23 @@ def _discipline_response(disc: Discipline) -> DisciplineResponse:
     )
 
 
+_DEP_LIST_ADAPTER = TypeAdapter(list[DepartmentResponse])
+_SPEC_LIST_ADAPTER = TypeAdapter(list[SpecialtyResponse])
+_GRP_LIST_ADAPTER = TypeAdapter(list[GroupResponse])
+_TCH_LIST_ADAPTER = TypeAdapter(list[TeacherResponse])
+_DISC_LIST_ADAPTER = TypeAdapter(list[DisciplineResponse])
+
+
 class CatalogService:
     """Управление справочниками: отделения, специальности, группы, преподаватели, дисциплины."""
 
-    def __init__(self, session: AsyncSession) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        redis_client: redis.Redis | None = None,
+    ) -> None:
         self.session = session
+        self.cache = VersionedCache(redis_client)
         self.department_repo = DepartmentRepository(session)
         self.specialty_repo = SpecialtyRepository(session)
         self.group_repo = GroupRepository(session)
@@ -120,10 +136,24 @@ class CatalogService:
         self.discipline_repo = DisciplineRepository(session)
         self.audit = AuditService(AuditRepository(session))
 
+    async def _invalidate_catalog(self) -> None:
+        await self.cache.invalidate(CATALOG_NS, REPORTS_NS)
+
     # ── Отделения ──────────────────────────────────────────────────────────
 
     async def list_departments(self) -> list[DepartmentResponse]:
-        return [_department_response(d) for d in await self.department_repo.list_all()]
+        async def _compute() -> list[DepartmentResponse]:
+            return [
+                _department_response(d) for d in await self.department_repo.list_all()
+            ]
+
+        return await self.cache.get_or_compute(
+            namespace=CATALOG_NS,
+            subkey="departments",
+            ttl_seconds=300,
+            adapter=_DEP_LIST_ADAPTER,
+            compute=_compute,
+        )
 
     async def create_department(
         self, body: DepartmentCreateRequest, actor: SessionUser
@@ -150,6 +180,7 @@ class CatalogService:
         await commit_or_conflict(
             self.session, "Отделение с таким названием уже существует"
         )
+        await self._invalidate_catalog()
         await self.department_repo.refresh(dep)
         return _department_response(dep)
 
@@ -182,6 +213,7 @@ class CatalogService:
         await commit_or_conflict(
             self.session, "Отделение с таким названием уже существует"
         )
+        await self._invalidate_catalog()
         await self.department_repo.refresh(dep)
         return _department_response(dep)
 
@@ -204,14 +236,24 @@ class CatalogService:
             dep,
             "Нельзя удалить отделение, к которому привязаны специальности",
         )
+        await self._invalidate_catalog()
 
     # ── Специальности ──────────────────────────────────────────────────────
 
     async def list_specialties(
         self, department_id: int | None = None
     ) -> list[SpecialtyResponse]:
-        rows = await self.specialty_repo.list_with_departments(department_id)
-        return [_specialty_response(spec, dep_name) for spec, dep_name in rows]
+        async def _compute() -> list[SpecialtyResponse]:
+            rows = await self.specialty_repo.list_with_departments(department_id)
+            return [_specialty_response(spec, dep_name) for spec, dep_name in rows]
+
+        return await self.cache.get_or_compute(
+            namespace=CATALOG_NS,
+            subkey=f"specialties:dep={department_id}",
+            ttl_seconds=300,
+            adapter=_SPEC_LIST_ADAPTER,
+            compute=_compute,
+        )
 
     async def create_specialty(
         self, body: SpecialtyCreateRequest, actor: SessionUser
@@ -243,6 +285,7 @@ class CatalogService:
         await commit_or_conflict(
             self.session, "Специальность с таким кодом уже существует"
         )
+        await self._invalidate_catalog()
         await self.specialty_repo.refresh(spec)
         return _specialty_response(spec, dep.name)
 
@@ -281,6 +324,7 @@ class CatalogService:
         await commit_or_conflict(
             self.session, "Специальность с таким кодом уже существует"
         )
+        await self._invalidate_catalog()
         enriched = require_found(
             await self.specialty_repo.get_with_department(spec.id),
             "Специальность не найдена",
@@ -305,6 +349,7 @@ class CatalogService:
             spec,
             "Нельзя удалить специальность: к ней привязаны группы или учебный план",
         )
+        await self._invalidate_catalog()
 
     # ── Группы ─────────────────────────────────────────────────────────────
 
@@ -314,11 +359,20 @@ class CatalogService:
         specialty_id: int | None = None,
         department_id: int | None = None,
     ) -> list[GroupResponse]:
-        rows = await self.group_repo.list_enriched(
-            specialty_id=specialty_id,
-            department_id=department_id,
+        async def _compute() -> list[GroupResponse]:
+            rows = await self.group_repo.list_enriched(
+                specialty_id=specialty_id,
+                department_id=department_id,
+            )
+            return [_group_response(g, s, d, cnt) for g, s, d, cnt in rows]
+
+        return await self.cache.get_or_compute(
+            namespace=CATALOG_NS,
+            subkey=f"groups:sp={specialty_id}:dep={department_id}",
+            ttl_seconds=120,
+            adapter=_GRP_LIST_ADAPTER,
+            compute=_compute,
         )
-        return [_group_response(g, s, d, cnt) for g, s, d, cnt in rows]
 
     async def create_group(
         self, body: GroupCreateRequest, actor: SessionUser
@@ -348,6 +402,7 @@ class CatalogService:
             details=f"{group.name} ({group.admission_year})",
         )
         await commit_or_conflict(self.session, "Группа с таким номером уже существует")
+        await self._invalidate_catalog()
         enriched = require_found(
             await self.group_repo.get_enriched(group.id),
             "Группа не найдена",
@@ -387,6 +442,7 @@ class CatalogService:
             details=f"{group.name} ({group.admission_year})",
         )
         await commit_or_conflict(self.session, "Группа с таким номером уже существует")
+        await self._invalidate_catalog()
         enriched = require_found(
             await self.group_repo.get_enriched(group.id),
             "Группа не найдена",
@@ -411,14 +467,28 @@ class CatalogService:
             group,
             "Нельзя удалить группу, в которой числятся студенты",
         )
+        await self._invalidate_catalog()
 
     # ── Преподаватели ──────────────────────────────────────────────────────
 
     async def list_teachers(self, search: str | None = None) -> list[TeacherResponse]:
-        return [
-            _teacher_response(t)
-            for t in await self.teacher_repo.list_all(search=search)
-        ]
+        normalized = clean_optional_str(search)
+        if normalized is not None:
+            return [
+                _teacher_response(t)
+                for t in await self.teacher_repo.list_all(search=normalized)
+            ]
+
+        async def _compute() -> list[TeacherResponse]:
+            return [_teacher_response(t) for t in await self.teacher_repo.list_all()]
+
+        return await self.cache.get_or_compute(
+            namespace=CATALOG_NS,
+            subkey="teachers:all",
+            ttl_seconds=300,
+            adapter=_TCH_LIST_ADAPTER,
+            compute=_compute,
+        )
 
     async def create_teacher(
         self, body: TeacherCreateRequest, actor: SessionUser
@@ -441,6 +511,7 @@ class CatalogService:
             ),
         )
         await self.session.commit()
+        await self._invalidate_catalog()
         await self.teacher_repo.refresh(teacher)
         return _teacher_response(teacher)
 
@@ -470,6 +541,7 @@ class CatalogService:
             ),
         )
         await self.session.commit()
+        await self._invalidate_catalog()
         await self.teacher_repo.refresh(teacher)
         return _teacher_response(teacher)
 
@@ -493,16 +565,32 @@ class CatalogService:
             teacher,
             "Нельзя удалить преподавателя, указанного в экзаменационных записях",
         )
+        await self._invalidate_catalog()
 
     # ── Дисциплины ─────────────────────────────────────────────────────────
 
     async def list_disciplines(
         self, search: str | None = None
     ) -> list[DisciplineResponse]:
-        return [
-            _discipline_response(d)
-            for d in await self.discipline_repo.list_all(search=search)
-        ]
+        normalized = clean_optional_str(search)
+        if normalized is not None:
+            return [
+                _discipline_response(d)
+                for d in await self.discipline_repo.list_all(search=normalized)
+            ]
+
+        async def _compute() -> list[DisciplineResponse]:
+            return [
+                _discipline_response(d) for d in await self.discipline_repo.list_all()
+            ]
+
+        return await self.cache.get_or_compute(
+            namespace=CATALOG_NS,
+            subkey="disciplines:all",
+            ttl_seconds=300,
+            adapter=_DISC_LIST_ADAPTER,
+            compute=_compute,
+        )
 
     async def create_discipline(
         self, body: DisciplineCreateRequest, actor: SessionUser
@@ -535,6 +623,7 @@ class CatalogService:
         await commit_or_conflict(
             self.session, "Дисциплина с таким названием или кодом уже существует"
         )
+        await self._invalidate_catalog()
         await self.discipline_repo.refresh(disc)
         return _discipline_response(disc)
 
@@ -575,6 +664,7 @@ class CatalogService:
         await commit_or_conflict(
             self.session, "Дисциплина с таким названием или кодом уже существует"
         )
+        await self._invalidate_catalog()
         await self.discipline_repo.refresh(disc)
         return _discipline_response(disc)
 
@@ -596,10 +686,11 @@ class CatalogService:
             disc,
             "Нельзя удалить дисциплину, включённую в учебный план",
         )
+        await self._invalidate_catalog()
 
 
-def get_catalog_service(session: DbSession) -> CatalogService:
-    return CatalogService(session)
+def get_catalog_service(session: DbSession, redis: RedisClient) -> CatalogService:
+    return CatalogService(session, redis_client=redis)
 
 
 CatalogSrv = Annotated[CatalogService, Depends(get_catalog_service)]

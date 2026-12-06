@@ -1,24 +1,133 @@
 from __future__ import annotations
 
+import logging
+from types import SimpleNamespace
+
 import pytest
+from fastapi import HTTPException
 from httpx import ASGITransport, AsyncClient
 
+from app.api.dependencies import require_internal_network
+from app.db.redis_client import get_redis
 from app.main import app
 from tests.conftest import bootstrap_admin
 
 
 @pytest.mark.asyncio
-async def test_health_and_ready_endpoints(api_client: AsyncClient) -> None:
-    health = await api_client.get("/health")
-    assert health.status_code == 200
-    assert health.json()["status"] == "ok"
+async def test_health_and_ready_endpoints(
+    api_client: AsyncClient,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.INFO, logger="educore_api"):
+        health = await api_client.get("/health")
+        assert health.status_code == 200
+        assert health.json()["status"] == "ok"
 
-    ping = await api_client.get("/api/ping")
-    assert ping.status_code == 200
+        ping = await api_client.get("/api/ping")
+        assert ping.status_code == 200
 
-    ready = await api_client.get("/ready")
-    assert ready.status_code == 200
-    assert ready.json()["data"] == {"postgres": "connected", "redis": "connected"}
+        ready = await api_client.get("/ready")
+        assert ready.status_code == 200
+        assert ready.json()["data"] == {"postgres": "connected", "redis": "connected"}
+
+    # Successful internal probes must not spam request logs
+    assert '"GET /health" 200' not in caplog.text
+    assert '"GET /api/ping" 200' not in caplog.text
+    assert '"GET /ready" 200' not in caplog.text
+
+    # External requests via proxy headers get 404 and ARE logged
+    with caplog.at_level(logging.INFO, logger="educore_api"):
+        ext_health = await api_client.get(
+            "/health", headers={"X-Forwarded-For": "8.8.8.8"}
+        )
+        assert ext_health.status_code == 404
+
+        ext_ping = await api_client.get("/api/ping", headers={"X-Real-IP": "1.2.3.4"})
+        assert ext_ping.status_code == 404
+
+        ext_ready = await api_client.get(
+            "/ready", headers={"CF-Connecting-IP": "1.2.3.4"}
+        )
+        assert ext_ready.status_code == 404
+
+    assert '"GET /health" 404' in caplog.text
+    assert '"GET /api/ping" 404' in caplog.text
+    assert '"GET /ready" 404' in caplog.text
+
+    # Failing /ready (503) is still logged
+    class BrokenRedis:
+        async def ping(self) -> None:
+            raise RuntimeError("redis down")
+
+    prev_redis = app.dependency_overrides[get_redis]
+    app.dependency_overrides[get_redis] = lambda: BrokenRedis()
+    try:
+        caplog.clear()
+        with caplog.at_level(logging.INFO, logger="educore_api"):
+            broken_ready = await api_client.get("/ready")
+            assert broken_ready.status_code == 503
+        assert '"GET /ready" 503' in caplog.text
+    finally:
+        app.dependency_overrides[get_redis] = prev_redis
+
+
+def test_require_internal_network_rules() -> None:
+    allowed = [
+        SimpleNamespace(headers={}, client=SimpleNamespace(host="127.0.0.1")),
+        SimpleNamespace(headers={}, client=SimpleNamespace(host="::1")),
+        SimpleNamespace(headers={}, client=SimpleNamespace(host="172.30.0.1")),
+        SimpleNamespace(headers={}, client=SimpleNamespace(host="::ffff:127.0.0.1")),
+        SimpleNamespace(headers={}, client=SimpleNamespace(host="testclient")),
+        SimpleNamespace(
+            headers={"x-forwarded-for": "127.0.0.1, 172.18.0.2"},
+            client=SimpleNamespace(host="172.18.0.1"),
+        ),
+    ]
+    for req in allowed:
+        require_internal_network(req)  # type: ignore[arg-type]
+
+    blocked = [
+        SimpleNamespace(
+            headers={"cf-connecting-ip": "1.2.3.4"},
+            client=SimpleNamespace(host="127.0.0.1"),
+        ),
+        SimpleNamespace(
+            headers={"x-real-ip": "8.8.8.8"},
+            client=SimpleNamespace(host="127.0.0.1"),
+        ),
+        SimpleNamespace(
+            headers={"x-real-ip": "testclient"},
+            client=SimpleNamespace(host="127.0.0.1"),
+        ),
+        SimpleNamespace(
+            headers={"x-forwarded-for": "127.0.0.1, 8.8.8.8"},
+            client=SimpleNamespace(host="127.0.0.1"),
+        ),
+        SimpleNamespace(
+            headers={"x-forwarded-for": ""},
+            client=SimpleNamespace(host="127.0.0.1"),
+        ),
+        SimpleNamespace(
+            headers={},
+            client=SimpleNamespace(host="::ffff:8.8.8.8"),
+        ),
+        SimpleNamespace(
+            headers={},
+            client=SimpleNamespace(host="0.0.0.0"),
+        ),
+        SimpleNamespace(
+            headers={},
+            client=SimpleNamespace(host="8.8.8.8"),
+        ),
+        SimpleNamespace(
+            headers={},
+            client=None,
+        ),
+    ]
+    for req in blocked:
+        with pytest.raises(HTTPException) as exc_info:
+            require_internal_network(req)  # type: ignore[arg-type]
+        assert exc_info.value.status_code == 404
 
 
 @pytest.mark.asyncio

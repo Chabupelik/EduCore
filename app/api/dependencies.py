@@ -1,3 +1,4 @@
+import ipaddress
 from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, Request, status
@@ -116,3 +117,44 @@ class RateLimiter:
 
 rate_limiter = RateLimiter(max_requests=60, window_seconds=60)
 RateLimit = Annotated[None, Depends(rate_limiter)]
+
+
+def _is_internal_ip(raw_ip: str, *, allow_testclient: bool = False) -> bool:
+    candidate = raw_ip.strip()
+    if allow_testclient and candidate == "testclient":
+        return True
+    try:
+        addr = ipaddress.ip_address(candidate)
+    except ValueError:
+        return False
+
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
+
+    if addr.is_unspecified:
+        return False
+    return addr.is_private or addr.is_loopback
+
+
+def require_internal_network(request: Request) -> None:
+    peer_host = request.client.host if request.client else ""
+    x_real_ip = request.headers.get("x-real-ip")
+    x_forwarded_for = request.headers.get("x-forwarded-for")
+
+    is_allowed = (
+        not request.headers.get("cf-connecting-ip")
+        and (x_real_ip is None or _is_internal_ip(x_real_ip))
+        and (
+            x_forwarded_for is None
+            or all(_is_internal_ip(hop) for hop in x_forwarded_for.split(","))
+        )
+        and _is_internal_ip(peer_host, allow_testclient=True)
+    )
+    if not is_allowed:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Not Found",
+        )
+
+
+RequireInternalNetwork = Annotated[None, Depends(require_internal_network)]

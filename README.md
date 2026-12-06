@@ -168,7 +168,7 @@ Self-hosted информационная система учёта учебно�
    docker compose up -d --build
    docker compose exec -T backend alembic upgrade head
    ```
-   Контейнер `backend` публикует порт `127.0.0.1:51235` (healthcheck-маршруты: `/health`, `/api/ping`, `/ready`). Перед ним рекомендуется поставить reverse proxy (например, Nginx с TLS), который отдаёт статическую сборку `frontend/dist` и проксирует `/api` на `http://127.0.0.1:51235`.
+   Контейнер `backend` публикует порт `127.0.0.1:51235` (healthcheck-маршруты `/health`, `/api/ping`, `/ready` доступны только из внутренней/loopback-сети). Перед ним рекомендуется поставить reverse proxy (например, Nginx с TLS), который отдаёт статическую сборку `frontend/dist` и проксирует `/api` на `http://127.0.0.1:51235`.
 
 ### 2. Веб-клиент (разработка и сборка)
 

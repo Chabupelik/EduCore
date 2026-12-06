@@ -27,9 +27,12 @@ jobs:
         with:
           python-version: "3.12"
           cache: "pip"
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
 
       - name: Install Python dependencies & QA tools
-        run: pip install -r requirements.txt ruff mypy pytest pytest-asyncio aiosqlite
+        run: pip install -q -r requirements.txt -r requirements-dev.txt
 
       - name: ruff check & format
         run: |

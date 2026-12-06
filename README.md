@@ -123,6 +123,7 @@ Self-hosted информационная система учёта учебно�
 ├── LICENSE               # Лицензия MIT
 ├── pyproject.toml        # Конфигурация ruff и mypy
 ├── requirements.txt      # Python-зависимости сервера
+├── requirements-dev.txt  # Dev-зависимости (pytest, aiosqlite, ruff, mypy, pre-commit)
 └── .env.example          # Шаблон переменных окружения
 ```
 
@@ -191,7 +192,7 @@ Self-hosted информационная система учёта учебно�
 Тесты используют изолированную БД SQLite (`aiosqlite`) и имитацию Redis из `tests/conftest.py`, поэтому запускаются без поднятых контейнеров PostgreSQL и Redis:
 
 ```bash
-pip install -r requirements.txt ruff mypy pytest pytest-asyncio aiosqlite
+pip install -r requirements.txt -r requirements-dev.txt
 ruff check .
 ruff format --check .
 mypy app --ignore-missing-imports

@@ -5,6 +5,8 @@ import { academicsApi } from '../api/academics';
 import { ApiError } from '../api/client';
 import { gradesApi } from '../api/grades';
 import AppModal from '../components/common/AppModal.vue';
+import LoadingPanel from '../components/common/LoadingPanel.vue';
+import TableSkeletonRows from '../components/common/TableSkeletonRows.vue';
 import AppLayout from '../components/layout/AppLayout.vue';
 import { useAuthStore } from '../stores/auth';
 import { useUiStore } from '../stores/ui';
@@ -42,7 +44,9 @@ const sheetItemId = ref<number>(0);
 const sheetTeacherId = ref<number>(0);
 const sheetExamDate = ref<string>(new Date().toISOString().slice(0, 10));
 const sheetContext = ref<GroupSheetContextResponse | null>(null);
+const refsLoading = ref(true);
 const sheetLoading = ref(false);
+const sheetBusy = computed(() => refsLoading.value || sheetLoading.value);
 const sheetSaving = ref(false);
 const sheetDraft = ref<Record<number, { grade: GradeValue | ''; attempt: number }>>({});
 
@@ -94,6 +98,7 @@ const modalSelectedItem = computed(() =>
 );
 
 async function loadReferences(): Promise<void> {
+  refsLoading.value = true;
   try {
     const [grps, sts, tchs, curr] = await Promise.all([
       academicsApi.listGroups(),
@@ -114,6 +119,8 @@ async function loadReferences(): Promise<void> {
     }
   } catch (err) {
     ui.notify(err instanceof ApiError ? err.message : 'Ошибка загрузки справочников', 'error');
+  } finally {
+    refsLoading.value = false;
   }
 }
 
@@ -435,10 +442,25 @@ onMounted(async () => {
           </div>
         </div>
 
-        <div
-          v-if="sheetContext"
-          class="rounded-2xl border border-app-border bg-app-card overflow-hidden"
-        >
+        <LoadingPanel
+          v-if="sheetBusy && !sheetContext"
+          :loading="true"
+          variant="report"
+          label="Загрузка ведомости группы..."
+        />
+
+        <template v-else-if="sheetContext">
+          <LoadingPanel
+            v-if="sheetBusy"
+            :loading="true"
+            compact
+            label="Обновление ведомости..."
+          />
+
+          <div
+            class="rounded-2xl border border-app-border bg-app-card overflow-hidden content-reveal transition-opacity"
+            :class="{ 'opacity-60': sheetBusy }"
+          >
           <div
             class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 border-b border-app-border bg-app-cardSubtle"
           >
@@ -548,6 +570,7 @@ onMounted(async () => {
             </table>
           </div>
         </div>
+        </template>
 
         <div
           v-else
@@ -604,6 +627,13 @@ onMounted(async () => {
           </button>
         </div>
 
+        <LoadingPanel
+          v-if="recordsLoading"
+          :loading="true"
+          compact
+          label="Загрузка записей зачёток..."
+        />
+
         <div
           tabindex="0"
           role="region"
@@ -626,7 +656,19 @@ onMounted(async () => {
                 </th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-app-border">
+            <TableSkeletonRows
+              v-if="recordsLoading && records.length === 0"
+              :columns="auth.canEdit ? 9 : 8"
+              :badge-column="4"
+              :subtitle-column="0"
+              :has-actions="auth.canEdit"
+              :rows="7"
+            />
+            <tbody
+              v-else
+              class="divide-y divide-app-border content-reveal transition-opacity"
+              :class="{ 'opacity-60': recordsLoading }"
+            >
               <tr v-if="!recordsLoading && records.length === 0">
                 <td :colspan="auth.canEdit ? 9 : 8" class="px-4 py-8 text-center text-app-muted">
                   Записи оценок не найдены

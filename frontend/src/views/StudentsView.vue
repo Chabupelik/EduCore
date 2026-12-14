@@ -5,6 +5,8 @@ import { BookOpenCheck, Pencil, Plus, Search, Trash2 } from 'lucide-vue-next';
 import { academicsApi } from '../api/academics';
 import { ApiError } from '../api/client';
 import AppModal from '../components/common/AppModal.vue';
+import LoadingPanel from '../components/common/LoadingPanel.vue';
+import TableSkeletonRows from '../components/common/TableSkeletonRows.vue';
 import AppLayout from '../components/layout/AppLayout.vue';
 import { useAuthStore } from '../stores/auth';
 import { useUiStore } from '../stores/ui';
@@ -193,6 +195,13 @@ function openGradebook(studentId: number): void {
         </form>
       </search>
 
+      <LoadingPanel
+        v-if="loading"
+        :loading="true"
+        compact
+        label="Загрузка списка студентов..."
+      />
+
       <!-- Table -->
       <div
         tabindex="0"
@@ -211,7 +220,19 @@ function openGradebook(studentId: number): void {
               <th class="px-4 py-3 font-semibold text-right">Действия</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-app-border">
+          <TableSkeletonRows
+            v-if="loading && students.length === 0"
+            :columns="6"
+            :badge-column="4"
+            :subtitle-column="3"
+            has-actions
+            :rows="7"
+          />
+          <tbody
+            v-else
+            class="divide-y divide-app-border content-reveal transition-opacity"
+            :class="{ 'opacity-60': loading }"
+          >
             <tr v-if="!loading && students.length === 0">
               <td colspan="6" class="px-4 py-8 text-center text-app-muted">
                 Студенты не найдены

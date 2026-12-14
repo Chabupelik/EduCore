@@ -4,6 +4,8 @@ import { Pencil, Plus, Trash2 } from 'lucide-vue-next';
 import { ApiError } from '../api/client';
 import { usersApi } from '../api/users';
 import AppModal from '../components/common/AppModal.vue';
+import LoadingPanel from '../components/common/LoadingPanel.vue';
+import TableSkeletonRows from '../components/common/TableSkeletonRows.vue';
 import AppLayout from '../components/layout/AppLayout.vue';
 import { useAuthStore } from '../stores/auth';
 import { useUiStore } from '../stores/ui';
@@ -132,6 +134,13 @@ async function removeUser(u: UserItem): Promise<void> {
         </button>
       </div>
 
+      <LoadingPanel
+        v-if="loading"
+        :loading="true"
+        compact
+        label="Загрузка пользователей..."
+      />
+
       <div
         tabindex="0"
         role="region"
@@ -148,7 +157,18 @@ async function removeUser(u: UserItem): Promise<void> {
               <th class="px-4 py-3 font-semibold text-right">Действия</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-app-border">
+          <TableSkeletonRows
+            v-if="loading && users.length === 0"
+            :columns="5"
+            :badge-column="3"
+            has-actions
+            :rows="5"
+          />
+          <tbody
+            v-else
+            class="divide-y divide-app-border content-reveal transition-opacity"
+            :class="{ 'opacity-60': loading }"
+          >
             <tr v-if="!loading && users.length === 0">
               <td colspan="5" class="px-4 py-8 text-center text-app-muted">
                 Пользователей нет

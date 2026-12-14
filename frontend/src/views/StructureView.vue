@@ -4,6 +4,8 @@ import { Pencil, Plus, Trash2 } from 'lucide-vue-next';
 import { academicsApi } from '../api/academics';
 import { ApiError } from '../api/client';
 import AppModal from '../components/common/AppModal.vue';
+import LoadingPanel from '../components/common/LoadingPanel.vue';
+import TableSkeletonRows from '../components/common/TableSkeletonRows.vue';
 import AppLayout from '../components/layout/AppLayout.vue';
 import { useAuthStore } from '../stores/auth';
 import { useUiStore } from '../stores/ui';
@@ -366,6 +368,13 @@ async function removeCurriculum(item: CurriculumItem): Promise<void> {
         </button>
       </div>
 
+      <LoadingPanel
+        v-if="loading"
+        :loading="true"
+        compact
+        label="Загрузка структуры и учебного плана..."
+      />
+
       <!-- Departments -->
       <section v-if="activeTab === 'departments'" class="space-y-4">
         <div class="flex justify-end">
@@ -396,7 +405,17 @@ async function removeCurriculum(item: CurriculumItem): Promise<void> {
                 </th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-app-border">
+            <TableSkeletonRows
+              v-if="loading && departments.length === 0"
+              :columns="auth.canEdit ? 3 : 2"
+              :has-actions="auth.canEdit"
+              :rows="5"
+            />
+            <tbody
+              v-else
+              class="divide-y divide-app-border content-reveal transition-opacity"
+              :class="{ 'opacity-60': loading }"
+            >
               <tr v-if="!loading && departments.length === 0">
                 <td :colspan="auth.canEdit ? 3 : 2" class="px-4 py-8 text-center text-app-muted">
                   Отделений пока нет
@@ -474,7 +493,17 @@ async function removeCurriculum(item: CurriculumItem): Promise<void> {
                 </th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-app-border">
+            <TableSkeletonRows
+              v-if="loading && filteredSpecialties.length === 0"
+              :columns="auth.canEdit ? 4 : 3"
+              :has-actions="auth.canEdit"
+              :rows="5"
+            />
+            <tbody
+              v-else
+              class="divide-y divide-app-border content-reveal transition-opacity"
+              :class="{ 'opacity-60': loading }"
+            >
               <tr v-if="!loading && filteredSpecialties.length === 0">
                 <td :colspan="auth.canEdit ? 4 : 3" class="px-4 py-8 text-center text-app-muted">
                   Специальностей не найдено
@@ -559,7 +588,17 @@ async function removeCurriculum(item: CurriculumItem): Promise<void> {
                 </th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-app-border">
+            <TableSkeletonRows
+              v-if="loading && filteredGroups.length === 0"
+              :columns="auth.canEdit ? 6 : 5"
+              :has-actions="auth.canEdit"
+              :rows="6"
+            />
+            <tbody
+              v-else
+              class="divide-y divide-app-border content-reveal transition-opacity"
+              :class="{ 'opacity-60': loading }"
+            >
               <tr v-if="!loading && filteredGroups.length === 0">
                 <td :colspan="auth.canEdit ? 6 : 5" class="px-4 py-8 text-center text-app-muted">
                   Учебных групп не найдено
@@ -655,7 +694,17 @@ async function removeCurriculum(item: CurriculumItem): Promise<void> {
                 </th>
               </tr>
             </thead>
-            <tbody class="divide-y divide-app-border">
+            <TableSkeletonRows
+              v-if="loading && filteredCurriculum.length === 0"
+              :columns="auth.canEdit ? 6 : 5"
+              :has-actions="auth.canEdit"
+              :rows="6"
+            />
+            <tbody
+              v-else
+              class="divide-y divide-app-border content-reveal transition-opacity"
+              :class="{ 'opacity-60': loading }"
+            >
               <tr v-if="!loading && filteredCurriculum.length === 0">
                 <td :colspan="auth.canEdit ? 6 : 5" class="px-4 py-8 text-center text-app-muted">
                   Записи учебного плана не найдены (сначала добавьте специальности и дисциплины)

@@ -5,6 +5,7 @@ import { Download, Printer } from 'lucide-vue-next';
 import { academicsApi } from '../api/academics';
 import { ApiError } from '../api/client';
 import { reportsApi } from '../api/reports';
+import LoadingPanel from '../components/common/LoadingPanel.vue';
 import AppLayout from '../components/layout/AppLayout.vue';
 import { useUiStore } from '../stores/ui';
 import type {
@@ -41,8 +42,10 @@ const groups = ref<Group[]>([]);
 const students = ref<Student[]>([]);
 const curriculum = ref<CurriculumItem[]>([]);
 
+const refsLoading = ref(true);
 const loading = ref(false);
 const exporting = ref(false);
+const isBusy = computed(() => refsLoading.value || loading.value);
 
 // Filters & Data for 5 reports
 const gbStudentId = ref<number>(0);
@@ -65,6 +68,21 @@ const debtsReport = ref<DebtsReport | null>(null);
 const depSummarySemester = ref<number | ''>('');
 const depSummaryReport = ref<DepartmentsSummaryReport | null>(null);
 
+const hasActiveReport = computed(() => {
+  switch (activeTab.value) {
+    case 'gradebook':
+      return Boolean(gbReport.value);
+    case 'exam-sheet':
+      return Boolean(esReport.value);
+    case 'group-summary':
+      return Boolean(gsReport.value);
+    case 'debts':
+      return Boolean(debtsReport.value);
+    case 'departments-summary':
+      return Boolean(depSummaryReport.value);
+  }
+});
+
 const esGroup = computed(() => groups.value.find((g) => g.id === esGroupId.value));
 const esCurriculumOptions = computed(() =>
   esGroup.value
@@ -79,6 +97,7 @@ watch(esGroupId, () => {
 });
 
 async function loadRefs(): Promise<void> {
+  refsLoading.value = true;
   try {
     const [deps, specs, grps, sts, curr] = await Promise.all([
       academicsApi.listDepartments(),
@@ -118,6 +137,8 @@ async function loadRefs(): Promise<void> {
     if (!gsGroupId.value && grps.length > 0) gsGroupId.value = grps[0].id;
   } catch (err) {
     ui.notify(err instanceof ApiError ? err.message : 'Ошибка загрузки справочников', 'error');
+  } finally {
+    refsLoading.value = false;
   }
 }
 
@@ -242,7 +263,7 @@ onMounted(async () => {
         <div class="flex flex-wrap gap-2">
           <button
             type="button"
-            :disabled="exporting || loading"
+            :disabled="exporting || isBusy"
             class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
             @click="handleExport"
           >
@@ -290,6 +311,14 @@ onMounted(async () => {
         </button>
       </div>
 
+      <LoadingPanel
+        v-if="isBusy && hasActiveReport"
+        :loading="true"
+        compact
+        label="Обновление отчёта..."
+        class="no-print"
+      />
+
       <!-- 1. Student Gradebook -->
       <section v-if="activeTab === 'gradebook'" class="space-y-4">
         <div
@@ -314,7 +343,11 @@ onMounted(async () => {
           </select>
         </div>
 
-        <div v-if="gbReport" class="space-y-5">
+        <div
+          v-if="gbReport"
+          class="space-y-5 content-reveal transition-opacity"
+          :class="{ 'opacity-60': isBusy }"
+        >
           <div class="rounded-2xl border border-app-border bg-app-card p-5 space-y-2">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
@@ -421,7 +454,11 @@ onMounted(async () => {
           </select>
         </div>
 
-        <div v-if="esReport" class="rounded-2xl border border-app-border bg-app-card overflow-hidden">
+        <div
+          v-if="esReport"
+          class="rounded-2xl border border-app-border bg-app-card overflow-hidden content-reveal transition-opacity"
+          :class="{ 'opacity-60': isBusy }"
+        >
           <div class="p-5 border-b border-app-border bg-app-cardSubtle space-y-1">
             <h2 class="text-lg font-bold">
               Экзаменационная / зачётная ведомость — {{ esReport.group_name }}
@@ -490,7 +527,11 @@ onMounted(async () => {
           </select>
         </div>
 
-        <div v-if="gsReport" class="rounded-2xl border border-app-border bg-app-card overflow-hidden">
+        <div
+          v-if="gsReport"
+          class="rounded-2xl border border-app-border bg-app-card overflow-hidden content-reveal transition-opacity"
+          :class="{ 'opacity-60': isBusy }"
+        >
           <div class="p-5 border-b border-app-border bg-app-cardSubtle flex flex-wrap justify-between gap-2">
             <div>
               <h2 class="text-lg font-bold">Сводная ведомость группы {{ gsReport.group_name }}</h2>
@@ -585,7 +626,11 @@ onMounted(async () => {
           </select>
         </div>
 
-        <div v-if="debtsReport" class="rounded-2xl border border-app-border bg-app-card overflow-hidden">
+        <div
+          v-if="debtsReport"
+          class="rounded-2xl border border-app-border bg-app-card overflow-hidden content-reveal transition-opacity"
+          :class="{ 'opacity-60': isBusy }"
+        >
           <div class="p-5 border-b border-app-border bg-app-cardSubtle flex flex-wrap gap-4 text-sm">
             <span>Всего задолженностей: <strong class="text-rose-600 dark:text-rose-400">{{ debtsReport.total_debts }}</strong></span>
             <span>Студентов с долгами: <strong>{{ debtsReport.affected_students_count }}</strong></span>
@@ -658,7 +703,8 @@ onMounted(async () => {
           tabindex="0"
           role="region"
           aria-label="Сводка по отделениям и специальностям"
-          class="table-wrapper rounded-2xl border border-app-border bg-app-card"
+          class="table-wrapper rounded-2xl border border-app-border bg-app-card content-reveal transition-opacity"
+          :class="{ 'opacity-60': isBusy }"
         >
           <table class="text-sm text-left">
             <thead class="bg-app-cardSubtle border-b border-app-border text-app-muted">
@@ -702,6 +748,14 @@ onMounted(async () => {
           </table>
         </div>
       </section>
+
+      <LoadingPanel
+        v-if="isBusy && !hasActiveReport"
+        :loading="true"
+        variant="report"
+        label="Формирование отчёта..."
+        class="no-print"
+      />
     </div>
   </AppLayout>
 </template>

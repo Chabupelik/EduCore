@@ -4,6 +4,8 @@ import { Pencil, Plus, Search, Trash2 } from 'lucide-vue-next';
 import { academicsApi } from '../api/academics';
 import { ApiError } from '../api/client';
 import AppModal from '../components/common/AppModal.vue';
+import LoadingPanel from '../components/common/LoadingPanel.vue';
+import TableSkeletonRows from '../components/common/TableSkeletonRows.vue';
 import AppLayout from '../components/layout/AppLayout.vue';
 import { useAuthStore } from '../stores/auth';
 import { useUiStore } from '../stores/ui';
@@ -245,6 +247,13 @@ async function removeDiscipline(d: Discipline): Promise<void> {
         </form>
       </search>
 
+      <LoadingPanel
+        v-if="loading"
+        :loading="true"
+        compact
+        :label="activeTab === 'teachers' ? 'Загрузка списка преподавателей...' : 'Загрузка списка дисциплин...'"
+      />
+
       <!-- Teachers Table -->
       <div
         v-if="activeTab === 'teachers'"
@@ -263,7 +272,17 @@ async function removeDiscipline(d: Discipline): Promise<void> {
               </th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-app-border">
+          <TableSkeletonRows
+            v-if="loading && teachers.length === 0"
+            :columns="auth.canEdit ? 3 : 2"
+            :has-actions="auth.canEdit"
+            :rows="6"
+          />
+          <tbody
+            v-else
+            class="divide-y divide-app-border content-reveal transition-opacity"
+            :class="{ 'opacity-60': loading }"
+          >
             <tr v-if="!loading && teachers.length === 0">
               <td :colspan="auth.canEdit ? 3 : 2" class="px-4 py-8 text-center text-app-muted">
                 Преподавателей не найдено
@@ -313,7 +332,17 @@ async function removeDiscipline(d: Discipline): Promise<void> {
               </th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-app-border">
+          <TableSkeletonRows
+            v-if="loading && disciplines.length === 0"
+            :columns="auth.canEdit ? 3 : 2"
+            :has-actions="auth.canEdit"
+            :rows="6"
+          />
+          <tbody
+            v-else
+            class="divide-y divide-app-border content-reveal transition-opacity"
+            :class="{ 'opacity-60': loading }"
+          >
             <tr v-if="!loading && disciplines.length === 0">
               <td :colspan="auth.canEdit ? 3 : 2" class="px-4 py-8 text-center text-app-muted">
                 Дисциплин не найдено

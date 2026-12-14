@@ -3,6 +3,8 @@ import { onMounted, ref } from 'vue';
 import { Search } from 'lucide-vue-next';
 import { ApiError } from '../api/client';
 import { usersApi } from '../api/users';
+import LoadingPanel from '../components/common/LoadingPanel.vue';
+import TableSkeletonRows from '../components/common/TableSkeletonRows.vue';
 import AppLayout from '../components/layout/AppLayout.vue';
 import { useUiStore } from '../stores/ui';
 import type { ActionLogItem } from '../types/auth';
@@ -82,6 +84,13 @@ onMounted(loadLogs);
         </form>
       </search>
 
+      <LoadingPanel
+        v-if="loading"
+        :loading="true"
+        compact
+        label="Загрузка журнала действий..."
+      />
+
       <div
         tabindex="0"
         role="region"
@@ -98,7 +107,16 @@ onMounted(loadLogs);
               <th class="px-4 py-3 font-semibold">Детали</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-app-border">
+          <TableSkeletonRows
+            v-if="loading && logs.length === 0"
+            :columns="5"
+            :rows="7"
+          />
+          <tbody
+            v-else
+            class="divide-y divide-app-border content-reveal transition-opacity"
+            :class="{ 'opacity-60': loading }"
+          >
             <tr v-if="!loading && logs.length === 0">
               <td colspan="5" class="px-4 py-8 text-center text-app-muted">
                 Записей в журнале нет

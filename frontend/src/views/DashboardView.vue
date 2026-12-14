@@ -13,8 +13,9 @@ import {
   Users,
 } from 'lucide-vue-next';
 import { reportsApi } from '../api/reports';
-import type { DashboardSummary } from '../types/report';
+import LoadingPanel from '../components/common/LoadingPanel.vue';
 import AppLayout from '../components/layout/AppLayout.vue';
+import type { DashboardSummary } from '../types/report';
 
 const summary = ref<DashboardSummary | null>(null);
 const loading = ref(true);
@@ -56,15 +57,15 @@ onMounted(async () => {
         </div>
       </div>
 
-      <div v-if="loading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div
-          v-for="i in 8"
-          :key="i"
-          class="h-28 rounded-2xl border border-app-border bg-app-card animate-pulse"
-        />
-      </div>
+      <LoadingPanel
+        v-if="loading"
+        :loading="true"
+        variant="cards"
+        :cards-count="8"
+        label="Загрузка сводных показателей..."
+      />
 
-      <div v-else-if="summary" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div v-else-if="summary" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 content-reveal">
         <div class="rounded-2xl border border-app-border bg-app-card p-5">
           <div class="flex items-center justify-between">
             <span class="text-sm text-app-muted">Активные студенты</span>

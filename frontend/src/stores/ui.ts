@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type ToastKind = 'success' | 'error' | 'info';
@@ -25,8 +25,18 @@ function readStoredTheme(): ThemePreference {
 export const useUiStore = defineStore('ui', () => {
   const theme = ref<ThemePreference>(readStoredTheme());
   const toasts = ref<ToastMessage[]>([]);
+  const pendingRequests = ref(0);
+  const isBusy = computed(() => pendingRequests.value > 0);
   let nextToastId = 1;
   let initialized = false;
+
+  function beginRequest(): void {
+    pendingRequests.value += 1;
+  }
+
+  function endRequest(): void {
+    pendingRequests.value = Math.max(0, pendingRequests.value - 1);
+  }
 
   function applyTheme(pref: ThemePreference): void {
     const meta = document.querySelector('meta[name="color-scheme"]');
@@ -87,6 +97,10 @@ export const useUiStore = defineStore('ui', () => {
   return {
     theme,
     toasts,
+    pendingRequests,
+    isBusy,
+    beginRequest,
+    endRequest,
     setTheme,
     initTheme,
     notify,

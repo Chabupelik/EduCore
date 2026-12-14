@@ -27,9 +27,16 @@ watch(
 <template>
   <div
     v-if="!auth.initialized && auth.loading"
-    class="min-h-screen flex items-center justify-center bg-app-canvas text-app-muted text-sm"
+    role="status"
+    aria-live="polite"
+    class="min-h-screen flex items-center justify-center bg-app-canvas p-4"
   >
-    Загрузка EduCore...
+    <div
+      class="flex items-center gap-3 rounded-2xl border border-app-border bg-app-card px-5 py-4 shadow-sm"
+    >
+      <progress aria-label="Загрузка EduCore" class="loading-spinner loading-spinner--sm" />
+      <span class="text-sm font-medium text-app-text">Загрузка EduCore...</span>
+    </div>
   </div>
   <RouterView v-else />
   <ToastHost />

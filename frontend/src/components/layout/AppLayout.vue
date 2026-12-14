@@ -188,6 +188,15 @@ async function handleChangePassword(): Promise<void> {
 
     <!-- Main area -->
     <div class="flex-1 flex flex-col lg:pl-72 min-w-0">
+      <!-- Global request loading indicator bar -->
+      <div
+        v-if="ui.isBusy"
+        class="no-print fixed top-0 left-0 right-0 lg:left-72 z-40 top-progress-track pointer-events-none"
+        aria-hidden="true"
+      >
+        <span class="top-progress-indicator" />
+      </div>
+
       <!-- Mobile Header -->
       <header
         class="no-print lg:hidden sticky top-0 z-30 flex items-center justify-between border-b border-app-border bg-app-card/95 backdrop-blur px-4 py-3"
@@ -220,7 +229,7 @@ async function handleChangePassword(): Promise<void> {
         </button>
       </header>
 
-      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+      <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto content-reveal">
         <slot />
       </main>
     </div>

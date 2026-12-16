@@ -1,14 +1,16 @@
 # EduCore
 
-Self-hosted информационная система учёта учебной деятельности учебного заведения. Объединяет ведение организационной структуры, контингента студентов и преподавателей, учебных планов, экзаменационных ведомостей и аналитических отчётов с экспортом в Excel.
+**English** | [Русский](README.ru.md)
 
-Серверная часть написана на FastAPI с асинхронной работой с PostgreSQL и Redis для хранения сессий, ограничения частоты запросов, распределённых блокировок и версионированного кэша; клиентская часть выполнена в виде SPA на Vue 3.
+A self-hosted academic records information system for educational institutions. It combines organizational hierarchy tracking, student and instructor rosters, curricula, examination grade sheets, and analytical reports with Excel export.
+
+The backend is built with FastAPI using asynchronous PostgreSQL and Redis for sessions, rate limiting, distributed locks, and versioned caching; the frontend is a Vue 3 SPA.
 
 ---
 
-## Архитектура
+## Architecture
 
-Проект состоит из трёх компонентов: **Web Client** (Vue 3 SPA), **Backend API** (FastAPI на Python 3.12) и пары хранилищ **PostgreSQL 16 + Redis 7**.
+The project consists of three components: **Web Client** (Vue 3 SPA), **Backend API** (FastAPI on Python 3.12), and the **PostgreSQL 16 + Redis 7** storage pair.
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────┐
@@ -20,127 +22,129 @@ Self-hosted информационная система учёта учебно�
 │                   Backend API (FastAPI, Python 3.12)                   │
 │  ┌──────────────────────────────────────────────────────────────────┐  │
 │  │ API & Guardrails (/api/auth, /api/*)                             │  │
-│  │ Cookie/Bearer-сессии, роли, CSRF Origin/Referer, RateLimiter     │  │
+│  │ Cookie/Bearer sessions, roles, CSRF Origin/Referer, RateLimiter  │  │
 │  ├──────────────────────────────────────────────────────────────────┤  │
 │  │ Services & Export (openpyxl .xlsx)                               │  │
-│  │ Структура, студенты, учебный план, ведомости, отчёты, аудит      │  │
+│  │ Structure, students, curriculum, grade sheets, reports, audit    │  │
 │  ├──────────────────────────────────┬───────────────────────────────┤  │
 │  │ Repositories (SQLAlchemy async)  │ Cache & Locking               │  │
-│  │ SELECT ... FOR UPDATE, запросы   │ VersionedCache, мьютексы      │  │
+│  │ SELECT ... FOR UPDATE, queries   │ VersionedCache, mutexes       │  │
 │  └────────────────┬─────────────────┴───────────────┬───────────────┘  │
 └───────────────────┼─────────────────────────────────┼──────────────────┘
                     │ asyncpg                         │ redis-py (async)
 ┌───────────────────▼───────────────┐ ┌───────────────▼──────────────────┐
 │           PostgreSQL 16           │ │             Redis 7              │
-│ Доменные таблицы, пользователи,   │ │ Сессии, rate-limit, SET NX EX    │
-│ аудит, pg_advisory_xact_lock      │ │ мьютексы, кэш catalog / reports  │
+│ Domain tables, users, audit log,  │ │ Sessions, rate-limit, SET NX EX  │
+│ pg_advisory_xact_lock             │ │ mutexes, catalog / reports cache │
 └───────────────────────────────────┘ └──────────────────────────────────┘
 ```
 
-### Основные принципы
-* **Разграничение чтения и записи:** справочники и тяжёлые отчёты отдаются через версионированный кэш в Redis; мутации увеличивают счётчик версии пространства имён и не приводят к устаревшим снимкам в кэше.
-* **Транзакционная целостность:** критические операции записи синхронизируются одновременно на уровне процесса (`asyncio.Lock`), распределённого мьютекса в Redis и блокировок PostgreSQL (`pg_advisory_xact_lock`, `SELECT ... FOR UPDATE`).
+### Core Principles
+* **Read/Write Separation:** Lookup catalogs and heavy reports are served from a versioned Redis cache; mutations increment the namespace epoch counter so stale snapshots are never served.
+* **Transactional Integrity:** Critical write paths are synchronized across process (`asyncio.Lock`), distributed Redis mutexes, and PostgreSQL locks (`pg_advisory_xact_lock`, `SELECT ... FOR UPDATE`).
 
 ---
 
-## Предметная область и отчёты
+## Domain Model and Reports
 
-* **Учебная структура и контингент:**
-  * Иерархия `отделения -> специальности -> группы -> студенты`.
-  * Статусы студентов (`active`, `academic_leave`, `expelled`, `graduated`) и уникальный номер зачётной книжки.
-  * Ведение списка преподавателей, справочника дисциплин и учебного плана по специальностям (семестр `1–12`, нагрузка в часах, тип контроля: `exam`, `diff_credit`, `credit`).
-* **Ведомости и пересдачи:**
-  * Индивидуальное выставление оценок (`/api/grades`) и работа с групповой ведомостью (`/api/grades/sheet-context`, `/api/grades/sheet`).
-  * Валидация допустимых оценок по типу контроля: `5`, `4`, `3`, `2`, `absent` для экзаменов и дифференцированных зачётов; `passed`, `failed`, `absent` для зачётов.
-  * Хранение номера попытки и автоматический выбор актуальной оценки по последней попытке при расчёте успеваемости и долгов.
-* **Аналитика и экспорт в `.xlsx`:**
-  * Сводка дашборда (`/api/reports/dashboard`).
-  * Пять отчётов с просмотром в интерфейсе и выгрузкой в Excel (`openpyxl`, маршруты `/api/reports/.../export`): зачётная книжка студента, экзаменационная ведомость, сводная ведомость группы, академические задолженности и сводка по отделениям.
-
----
-
-## Кэширование и защита от гонок
-
-* **Версионированный кэш (`VersionedCache`):**
-  * Кэшируются списки и справочники в пространстве имён `catalog` (TTL `300` с; список групп — `120` с) и аналитические отчёты в пространстве `reports` (TTL `120` с).
-  * Ключи строятся с номером эпохи `cache:{namespace}:v{epoch}:{subkey}`, где `epoch` хранится в `cache:ver:{namespace}`. При изменении данных инвалидация выполняется атомарным `INCR` соответствующих пространств имён в транзакции Redis без `KEYS`/`SCAN`.
-  * Промахи кэша проходят через `distributed_mutex` (`cachefill:...`, `ttl_seconds=15`, `wait_timeout=4.0`), а перед записью в Redis повторно сверяется `epoch`, чтобы чтение, стартовавшее до мутации, не записало устаревший результат поверх новой версии.
-* **Защита конкурентных операций:**
-  * `distributed_mutex` сочетает локальный `asyncio.Lock` (в `WeakValueDictionary`) и распределённую блокировку в Redis (`SET NX EX`) с освобождением только владельцем через Lua-скрипт.
-  * Для операций с БД поверх мьютекса берутся транзакционный `pg_advisory_xact_lock` и/или `SELECT ... FOR UPDATE`: первичная регистрация администратора (`auth:setup_admin`), управление сессиями пользователя (`auth:user_sessions:{user_id}`), запись оценок и групповых ведомостей (`grade_write:...`, `grade_sheet:...`), а также создание пользователей и проверка на «последнего активного администратора» (`users:admin_guard`).
+* **Academic Structure & Roster:**
+  * Hierarchy: `departments -> specialties -> groups -> students`.
+  * Student statuses (`active`, `academic_leave`, `expelled`, `graduated`) and unique gradebook number.
+  * Management of instructors, subject directories, and specialty curricula (semesters `1–12`, workload hours, assessment type: `exam`, `diff_credit`, `credit`).
+* **Grade Sheets & Retakes:**
+  * Individual grade entry (`/api/grades`) and group grade sheet workflows (`/api/grades/sheet-context`, `/api/grades/sheet`).
+  * Validation of allowed grades per assessment type: `5`, `4`, `3`, `2`, `absent` for exams and differentiated credits; `passed`, `failed`, `absent` for pass/fail credits.
+  * Tracks attempt numbers and automatically selects the latest attempt when calculating academic performance and outstanding debts.
+* **Analytics & `.xlsx` Export:**
+  * Dashboard summary (`/api/reports/dashboard`).
+  * Five reports viewable in the UI and exportable to Excel (`openpyxl`, `/api/reports/.../export`): student transcript, exam sheet, group summary sheet, academic debts, and department summary.
 
 ---
 
-## Безопасность и аутентификация
+## Caching and Race-Condition Protection
 
-* **Пароли и сессии:** пароли хэшируются алгоритмом `Argon2id` (`argon2-cffi`) с автоматическим перехэшированием (`needs_rehash`) при входе. Сессии хранятся в Redis (`session:{token}`, `user_sessions:{user_id}`) со сроком жизни `SESSION_TTL_HOURS` (по умолчанию `24` ч) и передаются через `httpOnly; SameSite=Lax` cookie `educore_session` (также поддерживаются заголовки `Authorization: Bearer` и `X-Session-Token`). При смене пароля или деактивации пользователя все его активные сессии отзываются.
-* **Роли и аудит:**
-  * `admin` — управление пользователями (`/api/users`, веб-раздел `/users`), просмотр журнала действий (`/api/audit-logs`, веб-раздел `/audit`) и все операции с данными.
-  * `staff` — ведение структуры, студентов, преподавателей, учебных планов, оценок и отчётов.
-  * `viewer` — просмотр данных, отчётов и экспорт без права редактирования.
-  * Изменяющие операции (включая вход, настройку администратора и смену пароля) фиксируются в таблице аудита.
-* **HTTP-ограничения и rate-limit:**
-  * Проверка `Origin`/`Referer` для cookie-аутентифицированных изменяющих запросов (`POST`, `PUT`, `PATCH`, `DELETE`) с учётом `CORS_ORIGINS`.
-  * Заголовки ответа `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`.
-  * Ограничение частоты запросов в Redis: общий `RateLimiter` — `60` запросов за `60` с; на `/api/auth/setup` и `/api/auth/login` — `20` запросов за `60` с (IP определяется по `CF-Connecting-IP`, `X-Real-IP`, `X-Forwarded-For` или адресу сокета).
-  * Swagger/OpenAPI (`/docs`, `/redoc`, `/openapi.json`) по умолчанию отключены (`SHOW_DOCS=False`).
+* **Versioned Cache (`VersionedCache`):**
+  * Caches lists and lookup directories in the `catalog` namespace (`300s` TTL; group list — `120s`) and analytical reports in the `reports` namespace (`120s` TTL).
+  * Keys include an epoch number `cache:{namespace}:v{epoch}:{subkey}`, with `epoch` stored in `cache:ver:{namespace}`. On data changes, invalidation executes an atomic `INCR` of the affected namespaces inside a Redis transaction without `KEYS`/`SCAN`.
+  * Cache misses pass through `distributed_mutex` (`cachefill:...`, `ttl_seconds=15`, `wait_timeout=4.0`), and the `epoch` is re-checked before writing to Redis so a read that started prior to a mutation cannot overwrite newer data.
+* **Concurrency Protection:**
+  * `distributed_mutex` combines an in-process `asyncio.Lock` (via `WeakValueDictionary`) with a distributed Redis lock (`SET NX EX`) released strictly by the owner via a Lua script.
+  * Database operations under the mutex acquire transactional `pg_advisory_xact_lock` and/or `SELECT ... FOR UPDATE`: initial admin setup (`auth:setup_admin`), user session management (`auth:user_sessions:{user_id}`), individual/group grade writes (`grade_write:...`, `grade_sheet:...`), as well as user creation and last-active-admin protection (`users:admin_guard`).
 
 ---
 
-## Стек технологий
+## Security and Authentication
 
-| Компонент | Технологии |
+* **Passwords & Sessions:** Passwords are hashed with `Argon2id` (`argon2-cffi`) with automatic rehashing (`needs_rehash`) on login. Sessions live in Redis (`session:{token}`, `user_sessions:{user_id}`) with `SESSION_TTL_HOURS` (default `24h`) and are delivered via an `httpOnly; SameSite=Lax` cookie `educore_session` (`Authorization: Bearer` and `X-Session-Token` headers are also supported). Changing a password or deactivating a user revokes all active sessions.
+* **Roles & Audit Log:**
+  * `admin` — user management (`/api/users`, web route `/users`), audit log viewing (`/api/audit-logs`, web route `/audit`), and all data operations.
+  * `staff` — managing structure, students, instructors, curricula, grades, and reports.
+  * `viewer` — read-only viewing and export of data and reports.
+  * Mutating operations (including login, initial admin setup, and password changes) are recorded in the audit log table.
+* **HTTP Guardrails & Rate Limiting:**
+  * `Origin`/`Referer` verification for cookie-authenticated mutating requests (`POST`, `PUT`, `PATCH`, `DELETE`) respecting `CORS_ORIGINS`.
+  * Security response headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`.
+  * Redis rate limiting: global `RateLimiter` — `60` requests per `60s`; `/api/auth/setup` and `/api/auth/login` — `20` requests per `60s` (client IP resolved via `CF-Connecting-IP`, `X-Real-IP`, `X-Forwarded-For`, or socket address).
+  * Swagger/OpenAPI (`/docs`, `/redoc`, `/openapi.json`) disabled by default (`SHOW_DOCS=False`).
+
+---
+
+## Technology Stack
+
+| Component | Technologies |
 |---|---|
 | **Backend API** | Python 3.12, FastAPI, Uvicorn, Pydantic v2, `pydantic-settings` |
-| **ORM и миграции** | SQLAlchemy 2 (async), `asyncpg`, Alembic |
+| **ORM & Migrations** | SQLAlchemy 2 (async), `asyncpg`, Alembic |
 | **Web Frontend** | Vue 3.5, TypeScript, Vite 5, Pinia, Vue Router, Tailwind CSS, Lucide Icons |
-| **Базы данных и кэш** | PostgreSQL 16, Redis 7 |
-| **Безопасность и экспорт** | `argon2-cffi` (Argon2id), `openpyxl` (`.xlsx`) |
-| **Инфраструктура и CI** | Docker, Docker Compose, GitHub Actions (`ruff`, `mypy`, `pytest`, `vue-tsc`) |
+| **Database & Cache** | PostgreSQL 16, Redis 7 |
+| **Security & Export** | `argon2-cffi` (Argon2id), `openpyxl` (`.xlsx`) |
+| **Infrastructure & CI** | Docker, Docker Compose, GitHub Actions (`ruff`, `mypy`, `pytest`, `vue-tsc`) |
 
 ---
 
-## Структура репозитория
+## Repository Structure
 
 ```text
 .
 ├── app/
-│   ├── api/              # Роутеры /api/* (v1), зависимости, RateLimiter
-│   ├── core/             # Настройки, Argon2id/токены, VersionedCache и мьютексы
-│   ├── db/               # Асинхронная сессия SQLAlchemy и пул Redis
-│   ├── models/           # Модели PostgreSQL и перечисления (enums)
-│   ├── repositories/     # Репозитории доступа к данным
-│   ├── schemas/          # Pydantic-схемы запросов и ответов
-│   ├── services/         # Бизнес-логика, отчёты, аудит и экспорт .xlsx
-│   └── main.py           # Точка входа FastAPI, middleware, health/ready
-├── frontend/             # Веб-клиент на Vue 3 + TypeScript (Vite)
-├── migrations/           # Миграции схемы БД (Alembic)
-├── tests/                # Модульные и API-тесты (pytest)
-├── .github/workflows/    # CI/CD пайплайн (тесты, сборка фронта, деплой)
-├── alembic.ini           # Конфигурация Alembic
+│   ├── api/              # /api/* (v1) routers, dependencies, RateLimiter
+│   ├── core/             # Config, Argon2id/tokens, VersionedCache, mutexes
+│   ├── db/               # Async SQLAlchemy session and Redis pool
+│   ├── models/           # PostgreSQL models and enums
+│   ├── repositories/     # Data access repositories
+│   ├── schemas/          # Pydantic request/response schemas
+│   ├── services/         # Business logic, reports, audit, and .xlsx export
+│   └── main.py           # FastAPI entrypoint, middleware, health/ready
+├── frontend/             # Vue 3 + TypeScript web client (Vite)
+├── migrations/           # DB schema migrations (Alembic)
+├── tests/                # Unit and API tests (pytest)
+├── .github/workflows/    # CI/CD pipeline (tests, frontend build, deploy)
+├── alembic.ini           # Alembic configuration
 ├── docker-compose.yml    # db (PostgreSQL) + redis + backend (127.0.0.1:51235 -> 8000)
-├── Dockerfile            # Сборка backend-образа на python:3.12-slim
-├── LICENSE               # Лицензия MIT
-├── pyproject.toml        # Конфигурация ruff и mypy
-├── requirements.txt      # Python-зависимости сервера
-├── requirements-dev.txt  # Dev-зависимости (pytest, aiosqlite, ruff, mypy, pre-commit)
-└── .env.example          # Шаблон переменных окружения
+├── Dockerfile            # Backend image based on python:3.12-slim
+├── LICENSE               # MIT license
+├── pyproject.toml        # Ruff and Mypy configuration
+├── README.md             # English documentation (primary)
+├── README.ru.md          # Russian documentation
+├── requirements.txt      # Backend Python dependencies
+├── requirements-dev.txt  # Dev dependencies (pytest, aiosqlite, ruff, mypy, pre-commit)
+└── .env.example          # Environment variables template
 ```
 
 ---
 
-## Сборка и запуск
+## Build & Run
 
-### 1. Серверная часть (Docker Compose)
+### 1. Server Setup (Docker Compose)
 
-1. Клонируйте репозиторий и создайте `.env`:
+1. Clone the repository and create `.env`:
    ```bash
    git clone https://github.com/Chabupelik/EduCore.git
    cd EduCore
    cp .env.example .env
    ```
 
-2. Заполните `.env` (все основные параметры приведены в `.env.example`):
+2. Fill in `.env` (all core settings are listed in `.env.example`):
    ```env
    POSTGRES_USER=educore
    POSTGRES_PASSWORD=strong_password_here
@@ -157,39 +161,39 @@ Self-hosted информационная система учёта учебно�
    SECRET_KEY=put_random_64char_hex_here
    SESSION_TTL_HOURS=24
 
-   # Необязательно: если не указаны, первый администратор создаётся на странице входа
+   # Optional: if omitted, the first admin is created via the login page
    INITIAL_ADMIN_USERNAME=
    INITIAL_ADMIN_PASSWORD=
    ```
-   При необходимости в `.env` также задаются `CORS_ORIGINS` (список разрешённых origin через запятую), `COOKIE_SECURE` (`True`/`False`, иначе определяется по HTTPS/`X-Forwarded-Proto`) и `SESSION_COOKIE_NAME`.
+   You can also configure `CORS_ORIGINS` (comma-separated allowed origins), `COOKIE_SECURE` (`True`/`False`, otherwise inferred from HTTPS/`X-Forwarded-Proto`), and `SESSION_COOKIE_NAME` in `.env`.
 
-3. Запустите контейнеры и примените миграции Alembic:
+3. Start the containers and apply Alembic migrations:
    ```bash
    docker compose up -d --build
    docker compose exec -T backend alembic upgrade head
    ```
-   Контейнер `backend` публикует порт `127.0.0.1:51235` (healthcheck-маршруты `/health`, `/api/ping`, `/ready` доступны только из внутренней/loopback-сети). Перед ним рекомендуется поставить reverse proxy (например, Nginx с TLS), который отдаёт статическую сборку `frontend/dist` и проксирует `/api` на `http://127.0.0.1:51235`.
+   The `backend` container exposes `127.0.0.1:51235` (healthcheck routes `/health`, `/api/ping`, and `/ready` are accessible only from internal/loopback networks). In production, place a reverse proxy (e.g., Nginx with TLS) in front to serve `frontend/dist` and proxy `/api` to `http://127.0.0.1:51235`.
 
-### 2. Веб-клиент (разработка и сборка)
+### 2. Web Client (Development & Build)
 
-1. Для локальной разработки:
+1. Local development:
    ```bash
    cd frontend
    npm ci
    npm run dev
    ```
-   Dev-сервер Vite запускается на порту `3000` и проксирует `/api` на `http://127.0.0.1:51235`.
+   The Vite dev server runs on port `3000` and proxies `/api` to `http://127.0.0.1:51235`.
 
-2. Для проверки типов и продакшен-сборки в `frontend/dist`:
+2. Type checking and production build into `frontend/dist`:
    ```bash
    cd frontend
    npx vue-tsc --noEmit
    npm run build
    ```
 
-### 3. Проверки и тесты
+### 3. Checks and Tests
 
-Тесты используют изолированную БД SQLite (`aiosqlite`) и имитацию Redis из `tests/conftest.py`, поэтому запускаются без поднятых контейнеров PostgreSQL и Redis:
+Tests use an isolated SQLite database (`aiosqlite`) and an in-memory Redis mock from `tests/conftest.py`, so they run without PostgreSQL or Redis containers:
 
 ```bash
 pip install -r requirements.txt -r requirements-dev.txt
@@ -201,6 +205,6 @@ python -m pytest -v
 
 ---
 
-## Лицензия
+## License
 
-Проект распространяется под лицензией **[MIT](LICENSE)**.
+This project is licensed under the **[MIT](LICENSE)** License.

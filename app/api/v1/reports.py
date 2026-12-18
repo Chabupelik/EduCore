@@ -5,6 +5,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Query
 from fastapi.responses import StreamingResponse
+from starlette.concurrency import run_in_threadpool
 
 from app.api.dependencies import CurrentUser
 from app.schemas.report import (
@@ -70,7 +71,7 @@ async def export_student_gradebook(
     semester: int | None = Query(default=None, ge=1, le=12),
 ) -> StreamingResponse:
     report = await service.get_student_gradebook(student_id, semester=semester)
-    xlsx = export_student_gradebook_xlsx(report)
+    xlsx = await run_in_threadpool(export_student_gradebook_xlsx, report)
     return _xlsx_response(
         xlsx,
         f"gradebook_{student_id}.xlsx",
@@ -96,7 +97,7 @@ async def export_exam_sheet(
     curriculum_item_id: int = Query(..., ge=1),
 ) -> StreamingResponse:
     report = await service.get_exam_sheet(group_id, curriculum_item_id)
-    xlsx = export_exam_sheet_xlsx(report)
+    xlsx = await run_in_threadpool(export_exam_sheet_xlsx, report)
     return _xlsx_response(
         xlsx,
         f"exam_sheet_{group_id}_{curriculum_item_id}.xlsx",
@@ -122,7 +123,7 @@ async def export_group_summary(
     semester: int | None = Query(default=None, ge=1, le=12),
 ) -> StreamingResponse:
     report = await service.get_group_summary(group_id, semester=semester)
-    xlsx = export_group_summary_xlsx(report)
+    xlsx = await run_in_threadpool(export_group_summary_xlsx, report)
     return _xlsx_response(
         xlsx,
         f"group_summary_{group_id}.xlsx",
@@ -162,7 +163,7 @@ async def export_debts(
         group_id=group_id,
         semester=semester,
     )
-    xlsx = export_debts_xlsx(report)
+    xlsx = await run_in_threadpool(export_debts_xlsx, report)
     return _xlsx_response(
         xlsx,
         "academic_debts.xlsx",
@@ -186,7 +187,7 @@ async def export_departments_summary(
     semester: int | None = Query(default=None, ge=1, le=12),
 ) -> StreamingResponse:
     report = await service.get_departments_summary(semester=semester)
-    xlsx = export_departments_summary_xlsx(report)
+    xlsx = await run_in_threadpool(export_departments_summary_xlsx, report)
     return _xlsx_response(
         xlsx,
         "departments_summary.xlsx",

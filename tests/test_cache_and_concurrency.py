@@ -95,9 +95,7 @@ async def test_catalog_and_dashboard_cache_invalidation_via_api(
     await bootstrap_admin(api_client)
 
     dep_id = (
-        await api_client.post(
-            "/api/departments", json={"name": "ИТ-отделение", "short_name": "ИТ"}
-        )
+        await api_client.post("/api/departments", json={"name": "ИТ-отделение", "short_name": "ИТ"})
     ).json()["id"]
     spec_id = (
         await api_client.post(
@@ -118,9 +116,7 @@ async def test_catalog_and_dashboard_cache_invalidation_via_api(
         )
     ).json()["id"]
     disc_id = (
-        await api_client.post(
-            "/api/disciplines", json={"code": "ОП.04", "name": "Базы данных"}
-        )
+        await api_client.post("/api/disciplines", json={"code": "ОП.04", "name": "Базы данных"})
     ).json()["id"]
     curr_id = (
         await api_client.post(
@@ -211,9 +207,7 @@ async def test_concurrent_setup_admin_and_auto_attempt_mutex(
     )
     assert login_res.status_code == 200
 
-    dep_id = (
-        await api_client.post("/api/departments", json={"name": "Физмат"})
-    ).json()["id"]
+    dep_id = (await api_client.post("/api/departments", json={"name": "Физмат"})).json()["id"]
     spec_id = (
         await api_client.post(
             "/api/specialties",
@@ -227,9 +221,7 @@ async def test_concurrent_setup_admin_and_auto_attempt_mutex(
         )
     ).json()["id"]
     teacher_id = (
-        await api_client.post(
-            "/api/teachers", json={"last_name": "Препод", "first_name": "Первый"}
-        )
+        await api_client.post("/api/teachers", json={"last_name": "Препод", "first_name": "Первый"})
     ).json()["id"]
     disc_id = (
         await api_client.post("/api/disciplines", json={"code": "ОП.01", "name": "ОС"})
@@ -290,9 +282,7 @@ async def test_concurrent_setup_admin_and_auto_attempt_mutex(
 async def test_concurrent_last_admin_demotion_is_serialized(
     api_client: AsyncClient,
 ) -> None:
-    setup = await bootstrap_admin(
-        api_client, username="chief1", password="ChiefPass123!"
-    )
+    setup = await bootstrap_admin(api_client, username="chief1", password="ChiefPass123!")
     chief1_id = setup["user"]["id"]
 
     chief2_res = await api_client.post(

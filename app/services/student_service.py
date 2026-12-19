@@ -42,9 +42,7 @@ def _student_response(
         last_name=student.last_name,
         first_name=student.first_name,
         middle_name=student.middle_name,
-        full_name=format_full_name(
-            student.last_name, student.first_name, student.middle_name
-        ),
+        full_name=format_full_name(student.last_name, student.first_name, student.middle_name),
         group_id=group.id,
         group_name=group.name,
         specialty_id=spec.id,

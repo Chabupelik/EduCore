@@ -66,7 +66,8 @@ async def invalidate_user_sessions(user_id: int, redis_client: redis.Redis) -> N
         set_key = _user_sessions_key(user_id)
         tokens = await redis_client.smembers(set_key)
         async with redis_client.pipeline(transaction=True) as pipe:
-            for token in tokens:
+            for raw_token in tokens:
+                token = raw_token.decode("utf-8") if isinstance(raw_token, bytes) else raw_token
                 pipe.delete(_session_key(token))
             pipe.delete(set_key)
             await pipe.execute()
@@ -130,16 +131,18 @@ class AuthService:
             role=UserRole(user.role),
         )
         set_key = _user_sessions_key(user.id)
-        async with distributed_mutex(self.redis, f"auth:user_sessions:{user.id}"):
-            async with self.redis.pipeline(transaction=True) as pipe:
-                pipe.set(
-                    _session_key(token),
-                    session_user.model_dump_json(),
-                    ex=self.ttl_seconds,
-                )
-                pipe.sadd(set_key, token)
-                pipe.expire(set_key, self.ttl_seconds)
-                await pipe.execute()
+        async with (
+            distributed_mutex(self.redis, f"auth:user_sessions:{user.id}"),
+            self.redis.pipeline(transaction=True) as pipe,
+        ):
+            pipe.set(
+                _session_key(token),
+                session_user.model_dump_json(),
+                ex=self.ttl_seconds,
+            )
+            pipe.sadd(set_key, token)
+            pipe.expire(set_key, self.ttl_seconds)
+            await pipe.execute()
 
         return token, AuthSessionResponse(
             expires_in_seconds=self.ttl_seconds,
@@ -150,9 +153,7 @@ class AuthService:
         total = await self.user_repo.count_all()
         return SetupStatusResponse(needs_setup=total == 0)
 
-    async def setup_initial_admin(
-        self, body: SetupAdminRequest
-    ) -> tuple[str, AuthSessionResponse]:
+    async def setup_initial_admin(self, body: SetupAdminRequest) -> tuple[str, AuthSessionResponse]:
         async with distributed_mutex(self.redis, "auth:setup_admin"):
             await pg_advisory_xact_lock(self.session, "auth:setup_admin")
             if await self.user_repo.count_all() > 0:
@@ -283,7 +284,8 @@ class AuthService:
         async with distributed_mutex(self.redis, f"auth:user_sessions:{user.id}"):
             set_key = _user_sessions_key(user.id)
             tokens = await self.redis.smembers(set_key)
-            other_tokens = [t for t in tokens if t != current_token]
+            decoded_tokens = [t.decode("utf-8") if isinstance(t, bytes) else t for t in tokens]
+            other_tokens = [t for t in decoded_tokens if t != current_token]
             if other_tokens:
                 async with self.redis.pipeline(transaction=True) as pipe:
                     for t in other_tokens:

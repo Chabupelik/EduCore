@@ -50,9 +50,7 @@ class GroupRepository(BaseRepository[Group]):
         rows = (await self.session.execute(stmt)).all()
         return [(r[0], r[1], r[2], int(r[3])) for r in rows]
 
-    async def get_enriched(
-        self, group_id: int
-    ) -> tuple[Group, Specialty, Department, int] | None:
+    async def get_enriched(self, group_id: int) -> tuple[Group, Specialty, Department, int] | None:
         students_count_sq = (
             select(
                 Student.group_id,

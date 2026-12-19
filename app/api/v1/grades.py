@@ -34,9 +34,7 @@ async def list_grades(
     )
 
 
-@router.post(
-    "", response_model=GradeRecordResponse, status_code=status.HTTP_201_CREATED
-)
+@router.post("", response_model=GradeRecordResponse, status_code=status.HTTP_201_CREATED)
 async def create_grade(
     body: GradeCreateRequest,
     staff: RequireStaff,

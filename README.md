@@ -124,7 +124,6 @@ The project consists of three components: **Web Client** (Vue 3 SPA), **Backend 
 ├── docker-compose.yml    # db (PostgreSQL) + redis + backend (127.0.0.1:51235 -> 8000)
 ├── Dockerfile            # Backend image based on python:3.12-slim
 ├── LICENSE               # MIT license
-├── mypy.ini              # Mypy type-checker configuration
 ├── pyproject.toml        # Ruff and Mypy configuration
 ├── README.md             # English documentation (primary)
 ├── README.ru.md          # Russian documentation

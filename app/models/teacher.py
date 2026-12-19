@@ -10,9 +10,7 @@ from app.models.base import Base
 
 class Teacher(Base):
     __tablename__ = "teachers"
-    __table_args__ = (
-        Index("ix_teachers_fio", "last_name", "first_name", "middle_name"),
-    )
+    __table_args__ = (Index("ix_teachers_fio", "last_name", "first_name", "middle_name"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     last_name: Mapped[str] = mapped_column(String(100), nullable=False)

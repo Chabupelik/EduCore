@@ -53,9 +53,7 @@ class UserService:
         users = await self.user_repo.list_all()
         return [_to_user_response(u) for u in users]
 
-    async def create_user(
-        self, body: UserCreateRequest, actor: SessionUser
-    ) -> UserResponse:
+    async def create_user(self, body: UserCreateRequest, actor: SessionUser) -> UserResponse:
         username = body.username.strip()
         async with distributed_mutex(self.redis, f"users:create:{username}"):
             await pg_advisory_xact_lock(self.session, f"users:create:{username}")
@@ -83,9 +81,7 @@ class UserService:
                 entity_id=user.id,
                 details=f"username={user.username}, role={user.role}",
             )
-            await commit_or_conflict(
-                self.session, f"Пользователь '{username}' уже существует"
-            )
+            await commit_or_conflict(self.session, f"Пользователь '{username}' уже существует")
             await self.user_repo.refresh(user)
             return _to_user_response(user)
 
@@ -117,17 +113,18 @@ class UserService:
 
             was_active_admin = user.role == UserRole.admin.value and user.is_active
             next_role = body.role.value if body.role is not None else user.role
-            next_active = (
-                body.is_active if body.is_active is not None else user.is_active
-            )
+            next_active = body.is_active if body.is_active is not None else user.is_active
             will_be_active_admin = next_role == UserRole.admin.value and next_active
 
-            if was_active_admin and not will_be_active_admin:
-                if await self.user_repo.count_active_admins() <= 1:
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail="В системе должен оставаться хотя бы один активный администратор",
-                    )
+            if (
+                was_active_admin
+                and not will_be_active_admin
+                and await self.user_repo.count_active_admins() <= 1
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="В системе должен оставаться хотя бы один активный администратор",
+                )
 
             should_invalidate = (
                 (body.role is not None and body.role.value != user.role)
@@ -140,9 +137,7 @@ class UserService:
             if body.first_name is not None:
                 user.first_name = body.first_name.strip()
             if "middle_name" in body.model_fields_set:
-                user.middle_name = (
-                    body.middle_name.strip() if body.middle_name else None
-                )
+                user.middle_name = body.middle_name.strip() if body.middle_name else None
             if body.role is not None:
                 user.role = body.role.value
             if body.is_active is not None:
@@ -181,12 +176,15 @@ class UserService:
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail="Пользователь не найден",
                 )
-            if user.role == UserRole.admin.value and user.is_active:
-                if await self.user_repo.count_active_admins() <= 1:
-                    raise HTTPException(
-                        status_code=status.HTTP_400_BAD_REQUEST,
-                        detail="Нельзя удалить последнего активного администратора",
-                    )
+            if (
+                user.role == UserRole.admin.value
+                and user.is_active
+                and await self.user_repo.count_active_admins() <= 1
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Нельзя удалить последнего активного администратора",
+                )
 
             username = user.username
             try:

@@ -27,9 +27,7 @@ class CurriculumItem(Base):
             "semester",
             name="uq_curriculum_spec_disc_sem",
         ),
-        CheckConstraint(
-            "semester >= 1 AND semester <= 12", name="ck_curriculum_semester"
-        ),
+        CheckConstraint("semester >= 1 AND semester <= 12", name="ck_curriculum_semester"),
         CheckConstraint("hours > 0", name="ck_curriculum_hours"),
     )
 

@@ -145,9 +145,7 @@ class GradeService:
             await pg_advisory_xact_lock(self.session, lock_name)
             if body.attempt is None:
                 attempt = (
-                    await self.grade_repo.get_max_attempt(
-                        body.student_id, body.curriculum_item_id
-                    )
+                    await self.grade_repo.get_max_attempt(body.student_id, body.curriculum_item_id)
                     + 1
                 )
             else:
@@ -184,9 +182,7 @@ class GradeService:
                     f"disc={disc.name}, grade={record.grade}, attempt={attempt}"
                 ),
             )
-            await commit_or_conflict(
-                self.session, "Запись с таким номером попытки уже существует"
-            )
+            await commit_or_conflict(self.session, "Запись с таким номером попытки уже существует")
 
         await self.cache.invalidate(REPORTS_NS)
         row = require_found(
@@ -235,9 +231,7 @@ class GradeService:
             entity_id=record.id,
             details=f"grade={record.grade}, attempt={record.attempt}",
         )
-        await commit_or_conflict(
-            self.session, "Запись с таким номером попытки уже существует"
-        )
+        await commit_or_conflict(self.session, "Запись с таким номером попытки уже существует")
         await self.cache.invalidate(REPORTS_NS)
         row = require_found(
             await self.grade_repo.get_enriched(record.id),
@@ -281,9 +275,7 @@ class GradeService:
             )
 
         student_rows = await self.student_repo.list_enriched(group_id=group_id)
-        grade_rows = await self.grade_repo.list_for_group_and_item(
-            group_id, curriculum_item_id
-        )
+        grade_rows = await self.grade_repo.list_for_group_and_item(group_id, curriculum_item_id)
         records_by_student: dict[int, list[GradeRecord]] = defaultdict(list)
         for rec, _ in grade_rows:
             records_by_student[rec.student_id].append(rec)
@@ -343,8 +335,7 @@ class GradeService:
         )
 
         group_students = {
-            st.id
-            for st, _, _, _ in await self.student_repo.list_enriched(group_id=group.id)
+            st.id for st, _, _, _ in await self.student_repo.list_enriched(group_id=group.id)
         }
         seen_keys: set[tuple[int, int]] = set()
         for entry in body.entries:
@@ -401,9 +392,7 @@ class GradeService:
                     f"sem={item.semester}, count={len(body.entries)}"
                 ),
             )
-            await commit_or_conflict(
-                self.session, "Конфликт при сохранении ведомости группы"
-            )
+            await commit_or_conflict(self.session, "Конфликт при сохранении ведомости группы")
 
         await self.cache.invalidate(REPORTS_NS)
 
@@ -411,9 +400,7 @@ class GradeService:
             group_id=group.id, curriculum_item_id=item.id
         )
         saved_set = set(saved_ids)
-        return [
-            _grade_response(*row) for row in all_group_rows if row[0].id in saved_set
-        ]
+        return [_grade_response(*row) for row in all_group_rows if row[0].id in saved_set]
 
 
 def get_grade_service(session: DbSession, redis: RedisClient) -> GradeService:

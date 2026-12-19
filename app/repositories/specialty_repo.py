@@ -26,9 +26,7 @@ class SpecialtyRepository(BaseRepository[Specialty]):
             stmt = stmt.where(Specialty.department_id == department_id)
         return [(row[0], row[1]) for row in (await self.session.execute(stmt)).all()]
 
-    async def get_with_department(
-        self, specialty_id: int
-    ) -> tuple[Specialty, str] | None:
+    async def get_with_department(self, specialty_id: int) -> tuple[Specialty, str] | None:
         stmt = (
             select(Specialty, Department.name)
             .join(Department, Specialty.department_id == Department.id)

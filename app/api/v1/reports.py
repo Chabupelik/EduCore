@@ -30,9 +30,7 @@ router = APIRouter(prefix="/reports", tags=["reports"])
 _XLSX_MEDIA_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
-def _xlsx_response(
-    content: bytes, ascii_name: str, utf8_name: str
-) -> StreamingResponse:
+def _xlsx_response(content: bytes, ascii_name: str, utf8_name: str) -> StreamingResponse:
     encoded = quote(utf8_name)
     return StreamingResponse(
         BytesIO(content),

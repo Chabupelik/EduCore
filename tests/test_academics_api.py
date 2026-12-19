@@ -171,9 +171,7 @@ async def test_viewer_role_is_read_only_for_academics(
         assert (await viewer_client.get("/api/reports/dashboard")).status_code == 200
 
         assert (
-            await viewer_client.post(
-                "/api/departments", json={"name": "Запрещённое отделение"}
-            )
+            await viewer_client.post("/api/departments", json={"name": "Запрещённое отделение"})
         ).status_code == 403
         assert (
             await viewer_client.post("/api/disciplines", json={"name": "Химия"})

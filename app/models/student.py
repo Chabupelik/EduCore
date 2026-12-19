@@ -12,9 +12,7 @@ from app.models.enums import StudentStatus
 
 class Student(Base):
     __tablename__ = "students"
-    __table_args__ = (
-        Index("ix_students_fio", "last_name", "first_name", "middle_name"),
-    )
+    __table_args__ = (Index("ix_students_fio", "last_name", "first_name", "middle_name"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     record_book_number: Mapped[str] = mapped_column(

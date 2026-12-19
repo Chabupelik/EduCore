@@ -44,9 +44,7 @@ def upgrade() -> None:
             server_default=sa.text("now()"),
             nullable=False,
         ),
-        sa.ForeignKeyConstraint(
-            ["department_id"], ["departments.id"], ondelete="RESTRICT"
-        ),
+        sa.ForeignKeyConstraint(["department_id"], ["departments.id"], ondelete="RESTRICT"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("code"),
     )
@@ -68,9 +66,7 @@ def upgrade() -> None:
             "admission_year >= 1990 AND admission_year <= 2100",
             name="ck_groups_admission_year",
         ),
-        sa.ForeignKeyConstraint(
-            ["specialty_id"], ["specialties.id"], ondelete="RESTRICT"
-        ),
+        sa.ForeignKeyConstraint(["specialty_id"], ["specialties.id"], ondelete="RESTRICT"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint("name"),
     )
@@ -115,9 +111,7 @@ def upgrade() -> None:
         ["record_book_number"],
         unique=True,
     )
-    op.create_index(
-        "ix_students_fio", "students", ["last_name", "first_name", "middle_name"]
-    )
+    op.create_index("ix_students_fio", "students", ["last_name", "first_name", "middle_name"])
 
     op.create_table(
         "teachers",
@@ -134,9 +128,7 @@ def upgrade() -> None:
         ),
         sa.PrimaryKeyConstraint("id"),
     )
-    op.create_index(
-        "ix_teachers_fio", "teachers", ["last_name", "first_name", "middle_name"]
-    )
+    op.create_index("ix_teachers_fio", "teachers", ["last_name", "first_name", "middle_name"])
 
     op.create_table(
         "disciplines",
@@ -179,16 +171,10 @@ def upgrade() -> None:
             server_default=sa.text("now()"),
             nullable=False,
         ),
-        sa.CheckConstraint(
-            "semester >= 1 AND semester <= 12", name="ck_curriculum_semester"
-        ),
+        sa.CheckConstraint("semester >= 1 AND semester <= 12", name="ck_curriculum_semester"),
         sa.CheckConstraint("hours > 0", name="ck_curriculum_hours"),
-        sa.ForeignKeyConstraint(
-            ["discipline_id"], ["disciplines.id"], ondelete="RESTRICT"
-        ),
-        sa.ForeignKeyConstraint(
-            ["specialty_id"], ["specialties.id"], ondelete="RESTRICT"
-        ),
+        sa.ForeignKeyConstraint(["discipline_id"], ["disciplines.id"], ondelete="RESTRICT"),
+        sa.ForeignKeyConstraint(["specialty_id"], ["specialties.id"], ondelete="RESTRICT"),
         sa.PrimaryKeyConstraint("id"),
         sa.UniqueConstraint(
             "specialty_id",
@@ -197,13 +183,9 @@ def upgrade() -> None:
             name="uq_curriculum_spec_disc_sem",
         ),
     )
-    op.create_index(
-        "ix_curriculum_items_discipline_id", "curriculum_items", ["discipline_id"]
-    )
+    op.create_index("ix_curriculum_items_discipline_id", "curriculum_items", ["discipline_id"])
     op.create_index("ix_curriculum_items_semester", "curriculum_items", ["semester"])
-    op.create_index(
-        "ix_curriculum_items_specialty_id", "curriculum_items", ["specialty_id"]
-    )
+    op.create_index("ix_curriculum_items_specialty_id", "curriculum_items", ["specialty_id"])
 
     op.create_table(
         "grade_records",

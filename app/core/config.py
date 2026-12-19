@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     initial_admin_password: str = ""
 
     postgres_user: str = "educore"
-    postgres_password: str = "postgres"
+    postgres_password: str = ""
     postgres_db: str = "educore_db"
     postgres_host: str = "db"
     postgres_port: int = 5432

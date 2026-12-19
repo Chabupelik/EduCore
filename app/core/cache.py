@@ -3,7 +3,6 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
-import random
 import secrets
 import time
 from collections.abc import AsyncGenerator, Awaitable, Callable
@@ -109,7 +108,7 @@ async def distributed_mutex(
                     yield False
                     return
 
-                await asyncio.sleep(delay + random.uniform(0.0, 0.01))
+                await asyncio.sleep(delay + secrets.randbelow(10_000) / 1_000_000)
                 delay = min(delay * 1.5, 0.08)
 
         yield True

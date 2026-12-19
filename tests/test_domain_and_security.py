@@ -213,9 +213,7 @@ def test_httponly_cookie_csrf_and_security_headers() -> None:
     app.dependency_overrides[get_redis] = lambda: fake_redis
 
     try:
-        client = TestClient(
-            app, base_url="https://testserver", raise_server_exceptions=False
-        )
+        client = TestClient(app, base_url="https://testserver", raise_server_exceptions=False)
         ping = client.get("/api/ping")
         assert ping.status_code == 200
         assert ping.headers.get("x-content-type-options") == "nosniff"

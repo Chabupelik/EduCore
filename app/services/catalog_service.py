@@ -95,9 +95,7 @@ def _teacher_response(teacher: Teacher) -> TeacherResponse:
         last_name=teacher.last_name,
         first_name=teacher.first_name,
         middle_name=teacher.middle_name,
-        full_name=format_full_name(
-            teacher.last_name, teacher.first_name, teacher.middle_name
-        ),
+        full_name=format_full_name(teacher.last_name, teacher.first_name, teacher.middle_name),
         position=teacher.position,
         created_at=teacher.created_at,
     )
@@ -139,9 +137,7 @@ class CatalogService:
 
     async def list_departments(self) -> list[DepartmentResponse]:
         async def _compute() -> list[DepartmentResponse]:
-            return [
-                _department_response(d) for d in await self.department_repo.list_all()
-            ]
+            return [_department_response(d) for d in await self.department_repo.list_all()]
 
         return await self.cache.get_or_compute(
             namespace=CATALOG_NS,
@@ -173,9 +169,7 @@ class CatalogService:
             entity_id=dep.id,
             details=dep.name,
         )
-        await commit_or_conflict(
-            self.session, "Отделение с таким названием уже существует"
-        )
+        await commit_or_conflict(self.session, "Отделение с таким названием уже существует")
         await self._invalidate_catalog()
         await self.department_repo.refresh(dep)
         return _department_response(dep)
@@ -206,9 +200,7 @@ class CatalogService:
             entity_id=dep.id,
             details=dep.name,
         )
-        await commit_or_conflict(
-            self.session, "Отделение с таким названием уже существует"
-        )
+        await commit_or_conflict(self.session, "Отделение с таким названием уже существует")
         await self._invalidate_catalog()
         await self.department_repo.refresh(dep)
         return _department_response(dep)
@@ -234,9 +226,7 @@ class CatalogService:
         )
         await self._invalidate_catalog()
 
-    async def list_specialties(
-        self, department_id: int | None = None
-    ) -> list[SpecialtyResponse]:
+    async def list_specialties(self, department_id: int | None = None) -> list[SpecialtyResponse]:
         async def _compute() -> list[SpecialtyResponse]:
             rows = await self.specialty_repo.list_with_departments(department_id)
             return [_specialty_response(spec, dep_name) for spec, dep_name in rows]
@@ -276,9 +266,7 @@ class CatalogService:
             entity_id=spec.id,
             details=f"{spec.code} {spec.name}",
         )
-        await commit_or_conflict(
-            self.session, "Специальность с таким кодом уже существует"
-        )
+        await commit_or_conflict(self.session, "Специальность с таким кодом уже существует")
         await self._invalidate_catalog()
         await self.specialty_repo.refresh(spec)
         return _specialty_response(spec, dep.name)
@@ -315,9 +303,7 @@ class CatalogService:
             entity_id=spec.id,
             details=f"{spec.code} {spec.name}",
         )
-        await commit_or_conflict(
-            self.session, "Специальность с таким кодом уже существует"
-        )
+        await commit_or_conflict(self.session, "Специальность с таким кодом уже существует")
         await self._invalidate_catalog()
         enriched = require_found(
             await self.specialty_repo.get_with_department(spec.id),
@@ -366,9 +352,7 @@ class CatalogService:
             compute=_compute,
         )
 
-    async def create_group(
-        self, body: GroupCreateRequest, actor: SessionUser
-    ) -> GroupResponse:
+    async def create_group(self, body: GroupCreateRequest, actor: SessionUser) -> GroupResponse:
         name = body.name.strip()
         if await self.group_repo.get_by_name(name) is not None:
             raise HTTPException(
@@ -465,8 +449,7 @@ class CatalogService:
         normalized = clean_optional_str(search)
         if normalized is not None:
             return [
-                _teacher_response(t)
-                for t in await self.teacher_repo.list_all(search=normalized)
+                _teacher_response(t) for t in await self.teacher_repo.list_all(search=normalized)
             ]
 
         async def _compute() -> list[TeacherResponse]:
@@ -496,9 +479,7 @@ class CatalogService:
             action="create",
             entity_type="teacher",
             entity_id=teacher.id,
-            details=format_full_name(
-                teacher.last_name, teacher.first_name, teacher.middle_name
-            ),
+            details=format_full_name(teacher.last_name, teacher.first_name, teacher.middle_name),
         )
         await self.session.commit()
         await self._invalidate_catalog()
@@ -526,9 +507,7 @@ class CatalogService:
             action="update",
             entity_type="teacher",
             entity_id=teacher.id,
-            details=format_full_name(
-                teacher.last_name, teacher.first_name, teacher.middle_name
-            ),
+            details=format_full_name(teacher.last_name, teacher.first_name, teacher.middle_name),
         )
         await self.session.commit()
         await self._invalidate_catalog()
@@ -545,9 +524,7 @@ class CatalogService:
             action="delete",
             entity_type="teacher",
             entity_id=teacher_id,
-            details=format_full_name(
-                teacher.last_name, teacher.first_name, teacher.middle_name
-            ),
+            details=format_full_name(teacher.last_name, teacher.first_name, teacher.middle_name),
         )
         await delete_or_conflict(
             self.session,
@@ -557,9 +534,7 @@ class CatalogService:
         )
         await self._invalidate_catalog()
 
-    async def list_disciplines(
-        self, search: str | None = None
-    ) -> list[DisciplineResponse]:
+    async def list_disciplines(self, search: str | None = None) -> list[DisciplineResponse]:
         normalized = clean_optional_str(search)
         if normalized is not None:
             return [
@@ -568,9 +543,7 @@ class CatalogService:
             ]
 
         async def _compute() -> list[DisciplineResponse]:
-            return [
-                _discipline_response(d) for d in await self.discipline_repo.list_all()
-            ]
+            return [_discipline_response(d) for d in await self.discipline_repo.list_all()]
 
         return await self.cache.get_or_compute(
             namespace=CATALOG_NS,
@@ -590,10 +563,7 @@ class CatalogService:
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"Дисциплина '{name}' уже существует",
             )
-        if (
-            code is not None
-            and await self.discipline_repo.get_by_code(code) is not None
-        ):
+        if code is not None and await self.discipline_repo.get_by_code(code) is not None:
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail=f"Дисциплина с кодом '{code}' уже существует",

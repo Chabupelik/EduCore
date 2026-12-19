@@ -35,9 +35,7 @@ def get_client_ip(request: HTTPConnection) -> str:
 
 def extract_session_token(
     request: Request,
-    credentials: Annotated[
-        HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)
-    ] = None,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)] = None,
     x_session_token: Annotated[str | None, Header(alias="X-Session-Token")] = None,
 ) -> str | None:
     cookie_token = request.cookies.get(get_settings().session_cookie_name)

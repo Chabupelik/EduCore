@@ -63,14 +63,10 @@ async def test_gradebook_batch_sheet_retakes_and_all_reports_api(
     ).json()["id"]
 
     disc_db = (
-        await api_client.post(
-            "/api/disciplines", json={"code": "ОП.04", "name": "Базы данных"}
-        )
+        await api_client.post("/api/disciplines", json={"code": "ОП.04", "name": "Базы данных"})
     ).json()["id"]
     disc_algo = (
-        await api_client.post(
-            "/api/disciplines", json={"code": "ОП.03", "name": "Алгоритмы"}
-        )
+        await api_client.post("/api/disciplines", json={"code": "ОП.03", "name": "Алгоритмы"})
     ).json()["id"]
 
     item_exam = (
@@ -231,9 +227,7 @@ async def test_gradebook_batch_sheet_retakes_and_all_reports_api(
     assert es["stats"]["5"] == 1
     assert es["stats"]["4"] == 1
 
-    gs = (
-        await api_client.get("/api/reports/group-summary", params={"group_id": grp_id})
-    ).json()
+    gs = (await api_client.get("/api/reports/group-summary", params={"group_id": grp_id})).json()
     assert gs["average_gpa"] == 4.5
     assert gs["pass_rate_percent"] == 100.0
     assert gs["quality_rate_percent"] == 100.0

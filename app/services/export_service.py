@@ -56,9 +56,7 @@ def build_styled_workbook(
         cell = ws.cell(row=header_row, column=col_idx, value=header)
         cell.fill = _HEADER_FILL
         cell.font = _HEADER_FONT
-        cell.alignment = Alignment(
-            horizontal="center", vertical="center", wrap_text=True
-        )
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
         cell.border = _CELL_BORDER
     ws.row_dimensions[header_row].height = 24
 
@@ -76,35 +74,30 @@ def build_styled_workbook(
             val = ws.cell(row=r, column=col_idx).value
             if val is not None:
                 max_len = max(max_len, len(str(val)))
-        ws.column_dimensions[get_column_letter(col_idx)].width = min(
-            max(max_len + 4, 12), 46
-        )
+        ws.column_dimensions[get_column_letter(col_idx)].width = min(max(max_len + 4, 12), 46)
 
-    ws.freeze_panes = ws.cell(row=header_row + 1, column=1)
+    ws.freeze_panes = f"A{header_row + 1}"
     buf = BytesIO()
     wb.save(buf)
     return buf.getvalue()
 
 
 def export_student_gradebook_xlsx(report: StudentGradebookReportResponse) -> bytes:
-    rows: list[list[Any]] = []
-    for sem in report.semesters:
-        for item in sem.items:
-            rows.append(
-                [
-                    sem.semester,
-                    item.discipline_code or "—",
-                    item.discipline_name,
-                    item.exam_type_label,
-                    item.hours,
-                    item.effective_grade_label or "Не выставлена",
-                    item.effective_exam_date.isoformat()
-                    if item.effective_exam_date
-                    else "—",
-                    item.effective_teacher_name or "—",
-                    item.effective_attempt or "—",
-                ]
-            )
+    rows: list[list[Any]] = [
+        [
+            sem.semester,
+            item.discipline_code or "—",
+            item.discipline_name,
+            item.exam_type_label,
+            item.hours,
+            item.effective_grade_label or "Не выставлена",
+            item.effective_exam_date.isoformat() if item.effective_exam_date else "—",
+            item.effective_teacher_name or "—",
+            item.effective_attempt or "—",
+        ]
+        for sem in report.semesters
+        for item in sem.items
+    ]
 
     gpa_str = f"{report.average_gpa:.2f}" if report.average_gpa is not None else "—"
     return build_styled_workbook(
@@ -177,16 +170,13 @@ def export_exam_sheet_xlsx(report: ExamSheetReportResponse) -> bytes:
 
 def export_group_summary_xlsx(report: GroupSummaryReportResponse) -> bytes:
     headers = ["№", "№ зачётки", "ФИО студента"]
-    headers.extend(
-        f"{col.discipline_name} ({col.semester} сем.)" for col in report.columns
-    )
+    headers.extend(f"{col.discipline_name} ({col.semester} сем.)" for col in report.columns)
     headers.extend(["Средний балл", "Задолженностей"])
 
     rows: list[list[Any]] = []
     for idx, row in enumerate(report.rows, start=1):
         line: list[Any] = [idx, row.record_book_number, row.full_name]
-        for col in report.columns:
-            line.append(row.grade_labels.get(col.curriculum_item_id, "—"))
+        line.extend(row.grade_labels.get(col.curriculum_item_id, "—") for col in report.columns)
         line.append(row.average_gpa if row.average_gpa is not None else "—")
         line.append(row.debts_count)
         rows.append(line)
@@ -263,19 +253,13 @@ def export_departments_summary_xlsx(
             item.active_students_count,
             item.total_grade_records,
             item.average_gpa if item.average_gpa is not None else "—",
-            f"{item.pass_rate_percent:.1f}%"
-            if item.pass_rate_percent is not None
-            else "—",
-            f"{item.quality_rate_percent:.1f}%"
-            if item.quality_rate_percent is not None
-            else "—",
+            f"{item.pass_rate_percent:.1f}%" if item.pass_rate_percent is not None else "—",
+            f"{item.quality_rate_percent:.1f}%" if item.quality_rate_percent is not None else "—",
             item.debts_count,
         ]
         for item in report.items
     ]
-    sem_text = (
-        f"Семестр: {report.semester}" if report.semester else "Весь период обучения"
-    )
+    sem_text = f"Семестр: {report.semester}" if report.semester else "Весь период обучения"
     return build_styled_workbook(
         sheet_name="Сводка по отделениям",
         title="Сводный отчёт по отделениям и специальностям",

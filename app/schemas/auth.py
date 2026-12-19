@@ -26,9 +26,7 @@ class SetupStatusResponse(BaseModel):
 
 
 class SetupAdminRequest(BaseModel):
-    username: str = Field(
-        ..., min_length=3, max_length=64, pattern=r"^[a-zA-Z0-9_.-]+$"
-    )
+    username: str = Field(..., min_length=3, max_length=64, pattern=r"^[a-zA-Z0-9_.-]+$")
     password: str = Field(..., min_length=6, max_length=128)
     last_name: str = Field(..., min_length=1, max_length=100)
     first_name: str = Field(..., min_length=1, max_length=100)

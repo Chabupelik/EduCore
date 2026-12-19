@@ -99,22 +99,16 @@ class ReportService:
         async def _compute() -> DashboardSummaryResponse:
             deps = int(
                 (
-                    await self.session.execute(
-                        select(func.count()).select_from(Department)
-                    )
+                    await self.session.execute(select(func.count()).select_from(Department))
                 ).scalar_one()
             )
             specs = int(
                 (
-                    await self.session.execute(
-                        select(func.count()).select_from(Specialty)
-                    )
+                    await self.session.execute(select(func.count()).select_from(Specialty))
                 ).scalar_one()
             )
             groups = int(
-                (
-                    await self.session.execute(select(func.count()).select_from(Group))
-                ).scalar_one()
+                (await self.session.execute(select(func.count()).select_from(Group))).scalar_one()
             )
             active_students = int(
                 (
@@ -126,17 +120,11 @@ class ReportService:
                 ).scalar_one()
             )
             teachers = int(
-                (
-                    await self.session.execute(
-                        select(func.count()).select_from(Teacher)
-                    )
-                ).scalar_one()
+                (await self.session.execute(select(func.count()).select_from(Teacher))).scalar_one()
             )
             disciplines = int(
                 (
-                    await self.session.execute(
-                        select(func.count()).select_from(Discipline)
-                    )
+                    await self.session.execute(select(func.count()).select_from(Discipline))
                 ).scalar_one()
             )
 
@@ -194,13 +182,9 @@ class ReportService:
         curriculum_rows = await self.curriculum_repo.list_enriched(
             specialty_id=spec.id, semester=semester
         )
-        grade_rows = await self.grade_repo.list_enriched(
-            student_id=student.id, semester=semester
-        )
+        grade_rows = await self.grade_repo.list_enriched(student_id=student.id, semester=semester)
 
-        attempts_by_item: dict[int, list[tuple[GradeRecord, Teacher]]] = defaultdict(
-            list
-        )
+        attempts_by_item: dict[int, list[tuple[GradeRecord, Teacher]]] = defaultdict(list)
         for rec, _, _, item, _, teacher in grade_rows:
             attempts_by_item[item.id].append((rec, teacher))
 
@@ -242,19 +226,13 @@ class ReportService:
                     exam_type=ExamType(item.exam_type),
                     exam_type_label=EXAM_TYPE_LABELS[item.exam_type],
                     hours=item.hours,
-                    effective_grade=(
-                        GradeValue(effective_rec.grade) if effective_rec else None
-                    ),
+                    effective_grade=(GradeValue(effective_rec.grade) if effective_rec else None),
                     effective_grade_label=(
                         GRADE_LABELS[effective_rec.grade] if effective_rec else None
                     ),
-                    effective_exam_date=(
-                        effective_rec.exam_date if effective_rec else None
-                    ),
+                    effective_exam_date=(effective_rec.exam_date if effective_rec else None),
                     effective_teacher_name=effective_teacher_name,
-                    effective_attempt=(
-                        effective_rec.attempt if effective_rec else None
-                    ),
+                    effective_attempt=(effective_rec.attempt if effective_rec else None),
                     is_debt=is_debt,
                     attempts=[
                         GradeAttemptInfo(
@@ -283,9 +261,7 @@ class ReportService:
         return StudentGradebookReportResponse(
             student_id=student.id,
             record_book_number=student.record_book_number,
-            full_name=format_full_name(
-                student.last_name, student.first_name, student.middle_name
-            ),
+            full_name=format_full_name(student.last_name, student.first_name, student.middle_name),
             status=StudentStatus(student.status),
             status_label=STUDENT_STATUS_LABELS[student.status],
             group_id=group.id,
@@ -410,9 +386,7 @@ class ReportService:
             specialty_id=spec.id, semester=semester
         )
         students = await self.student_repo.list_enriched(group_id=group.id)
-        grade_rows = await self.grade_repo.list_enriched(
-            group_id=group.id, semester=semester
-        )
+        grade_rows = await self.grade_repo.list_enriched(group_id=group.id, semester=semester)
 
         records_map: dict[tuple[int, int], list[GradeRecord]] = defaultdict(list)
         for rec, st, _, item, _, _ in grade_rows:
@@ -527,9 +501,7 @@ class ReportService:
             specialty_id=specialty_id,
             semester=semester,
         )
-        curriculum_by_spec: dict[int, list[tuple[CurriculumItem, Discipline]]] = (
-            defaultdict(list)
-        )
+        curriculum_by_spec: dict[int, list[tuple[CurriculumItem, Discipline]]] = defaultdict(list)
         for item, spec, disc in curriculum_rows:
             curriculum_by_spec[spec.id].append((item, disc))
 
@@ -538,9 +510,7 @@ class ReportService:
             specialty_id=specialty_id,
             group_id=group_id,
         )
-        records_by_student_item: dict[tuple[int, int], list[GradeRecord]] = defaultdict(
-            list
-        )
+        records_by_student_item: dict[tuple[int, int], list[GradeRecord]] = defaultdict(list)
         started_items_by_group: dict[int, set[int]] = defaultdict(set)
 
         for rec, st, grp, _, _ in all_grades:
@@ -638,24 +608,22 @@ class ReportService:
     ) -> DepartmentsSummaryReportResponse:
         specs = await self.specialty_repo.list_with_departments()
         groups = await self.group_repo.list_enriched()
-        students = await self.student_repo.list_enriched(
-            status=StudentStatus.active.value
-        )
+        students = await self.student_repo.list_enriched(status=StudentStatus.active.value)
         curriculum_rows = await self.curriculum_repo.list_enriched(semester=semester)
         grade_rows = await self.grade_repo.list_all_for_reports()
 
         allowed_item_ids = {item.id for item, _, _ in curriculum_rows}
 
         groups_count_by_spec: dict[int, int] = defaultdict(int)
-        for grp, spec, _, _ in groups:
+        for _, spec, _, _ in groups:
             groups_count_by_spec[spec.id] += 1
 
         students_count_by_spec: dict[int, int] = defaultdict(int)
         for _, _, spec, _ in students:
             students_count_by_spec[spec.id] += 1
 
-        grades_by_spec_pair: dict[int, dict[tuple[int, int], list[GradeRecord]]] = (
-            defaultdict(lambda: defaultdict(list))
+        grades_by_spec_pair: dict[int, dict[tuple[int, int], list[GradeRecord]]] = defaultdict(
+            lambda: defaultdict(list)
         )
         for rec, st, _, spec, _ in grade_rows:
             if semester is not None and rec.curriculum_item_id not in allowed_item_ids:

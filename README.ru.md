@@ -124,7 +124,6 @@ Self-hosted информационная система учёта учебно�
 ├── docker-compose.yml    # db (PostgreSQL) + redis + backend (127.0.0.1:51235 -> 8000)
 ├── Dockerfile            # Сборка backend-образа на python:3.12-slim
 ├── LICENSE               # Лицензия MIT
-├── mypy.ini              # Конфигурация mypy
 ├── pyproject.toml        # Конфигурация ruff и mypy
 ├── README.md             # Документация на английском (основная)
 ├── README.ru.md          # Документация на русском

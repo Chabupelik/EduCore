@@ -35,17 +35,13 @@ async def test_health_and_ready_endpoints(
     assert '"GET /ready" 200' not in caplog.text
 
     with caplog.at_level(logging.INFO, logger="educore_api"):
-        ext_health = await api_client.get(
-            "/health", headers={"X-Forwarded-For": "8.8.8.8"}
-        )
+        ext_health = await api_client.get("/health", headers={"X-Forwarded-For": "8.8.8.8"})
         assert ext_health.status_code == 404
 
         ext_ping = await api_client.get("/api/ping", headers={"X-Real-IP": "1.2.3.4"})
         assert ext_ping.status_code == 404
 
-        ext_ready = await api_client.get(
-            "/ready", headers={"CF-Connecting-IP": "1.2.3.4"}
-        )
+        ext_ready = await api_client.get("/ready", headers={"CF-Connecting-IP": "1.2.3.4"})
         assert ext_ready.status_code == 404
 
     assert '"GET /health" 404' in caplog.text
@@ -136,9 +132,7 @@ async def test_initial_setup_lockout_and_login_flow(api_client: AsyncClient) -> 
     me_unauth = await api_client.get("/api/auth/me")
     assert me_unauth.status_code == 401
 
-    setup_data = await bootstrap_admin(
-        api_client, username="chief", password="Secret123!"
-    )
+    setup_data = await bootstrap_admin(api_client, username="chief", password="Secret123!")
     assert setup_data["user"]["username"] == "chief"
     assert setup_data["user"]["role"] == "admin"
 

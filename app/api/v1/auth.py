@@ -29,9 +29,7 @@ def _is_secure_cookie(request: Request) -> bool:
     return request.url.scheme == "https"
 
 
-def _set_session_cookie(
-    response: Response, request: Request, token: str, max_age: int
-) -> None:
+def _set_session_cookie(response: Response, request: Request, token: str, max_age: int) -> None:
     settings = get_settings()
     response.set_cookie(
         key=settings.session_cookie_name,

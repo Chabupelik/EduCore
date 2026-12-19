@@ -139,12 +139,8 @@ class CurriculumService:
             await self.curriculum_repo.get_by_id(item_id),
             "Запись учебного плана не найдена",
         )
-        next_spec = (
-            body.specialty_id if body.specialty_id is not None else item.specialty_id
-        )
-        next_disc = (
-            body.discipline_id if body.discipline_id is not None else item.discipline_id
-        )
+        next_spec = body.specialty_id if body.specialty_id is not None else item.specialty_id
+        next_disc = body.discipline_id if body.discipline_id is not None else item.discipline_id
         next_sem = body.semester if body.semester is not None else item.semester
 
         if body.specialty_id is not None:

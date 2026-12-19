@@ -57,14 +57,14 @@ The project consists of three components: **Web Client** (Vue 3 SPA), **Backend 
   * Tracks attempt numbers and automatically selects the latest attempt when calculating academic performance and outstanding debts.
 * **Analytics & `.xlsx` Export:**
   * Dashboard summary (`/api/reports/dashboard`).
-  * Five reports viewable in the UI and exportable to Excel (`openpyxl`, `/api/reports/.../export`): student transcript, exam sheet, group summary sheet, academic debts, and department summary.
+  * Five reports viewable in the UI and exportable to Excel (`openpyxl` executed via `run_in_threadpool`, `/api/reports/.../export`): student transcript, exam sheet, group summary sheet, academic debts, and department summary.
 
 ---
 
 ## Caching and Race-Condition Protection
 
 * **Versioned Cache (`VersionedCache`):**
-  * Caches lists and lookup directories in the `catalog` namespace (`300s` TTL; group list — `120s`) and analytical reports in the `reports` namespace (`120s` TTL).
+  * Caches lists and lookup directories in the `catalog` namespace (`300s` TTL; group list — `120s`) and the dashboard plus summary/analytical reports in the `reports` namespace (`120s` TTL).
   * Keys include an epoch number `cache:{namespace}:v{epoch}:{subkey}`, with `epoch` stored in `cache:ver:{namespace}`. On data changes, invalidation executes an atomic `INCR` of the affected namespaces inside a Redis transaction without `KEYS`/`SCAN`.
   * Cache misses pass through `distributed_mutex` (`cachefill:...`, `ttl_seconds=15`, `wait_timeout=4.0`), and the `epoch` is re-checked before writing to Redis so a read that started prior to a mutation cannot overwrite newer data.
 * **Concurrency Protection:**
@@ -75,7 +75,7 @@ The project consists of three components: **Web Client** (Vue 3 SPA), **Backend 
 
 ## Security and Authentication
 
-* **Passwords & Sessions:** Passwords are hashed with `Argon2id` (`argon2-cffi`) with automatic rehashing (`needs_rehash`) on login. Sessions live in Redis (`session:{token}`, `user_sessions:{user_id}`) with `SESSION_TTL_HOURS` (default `24h`) and are delivered via an `httpOnly; SameSite=Lax` cookie `educore_session` (`Authorization: Bearer` and `X-Session-Token` headers are also supported). Changing a password or deactivating a user revokes all active sessions.
+* **Passwords & Sessions:** Passwords are hashed with `Argon2id` (`argon2-cffi`) with automatic rehashing (`needs_rehash`) on login. Sessions live in Redis (`session:{token}`, `user_sessions:{user_id}`) with `SESSION_TTL_HOURS` (default `24h`) and are delivered via an `httpOnly; SameSite=Lax` cookie `educore_session` (`Authorization: Bearer` and `X-Session-Token` headers are also supported). Changing your own password revokes all other active sessions, while admin role/password updates, deactivation, or user deletion revoke all active sessions.
 * **Roles & Audit Log:**
   * `admin` — user management (`/api/users`, web route `/users`), audit log viewing (`/api/audit-logs`, web route `/audit`), and all data operations.
   * `staff` — managing structure, students, instructors, curricula, grades, and reports.
@@ -84,7 +84,7 @@ The project consists of three components: **Web Client** (Vue 3 SPA), **Backend 
 * **HTTP Guardrails & Rate Limiting:**
   * `Origin`/`Referer` verification for cookie-authenticated mutating requests (`POST`, `PUT`, `PATCH`, `DELETE`) respecting `CORS_ORIGINS`.
   * Security response headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`.
-  * Redis rate limiting: global `RateLimiter` — `60` requests per `60s`; `/api/auth/setup` and `/api/auth/login` — `20` requests per `60s` (client IP resolved via `CF-Connecting-IP`, `X-Real-IP`, `X-Forwarded-For`, or socket address).
+  * Redis rate limiting (`RateLimiter`, keyed by IP and path): `/api/auth/setup` and `/api/auth/login` — `20` requests per `60s` (reusable `RateLimiter` dependency defaults to `60` requests per `60s`; client IP resolved via `CF-Connecting-IP`, `X-Real-IP`, `X-Forwarded-For`, or socket address).
   * Swagger/OpenAPI (`/docs`, `/redoc`, `/openapi.json`) disabled by default (`SHOW_DOCS=False`).
 
 ---
@@ -119,10 +119,12 @@ The project consists of three components: **Web Client** (Vue 3 SPA), **Backend 
 ├── migrations/           # DB schema migrations (Alembic)
 ├── tests/                # Unit and API tests (pytest)
 ├── .github/workflows/    # CI/CD pipeline (tests, frontend build, deploy)
+├── .pre-commit-config.yaml # Pre-commit hooks (ruff, mypy, conventional commits)
 ├── alembic.ini           # Alembic configuration
 ├── docker-compose.yml    # db (PostgreSQL) + redis + backend (127.0.0.1:51235 -> 8000)
 ├── Dockerfile            # Backend image based on python:3.12-slim
 ├── LICENSE               # MIT license
+├── mypy.ini              # Mypy type-checker configuration
 ├── pyproject.toml        # Ruff and Mypy configuration
 ├── README.md             # English documentation (primary)
 ├── README.ru.md          # Russian documentation
@@ -184,10 +186,9 @@ The project consists of three components: **Web Client** (Vue 3 SPA), **Backend 
    ```
    The Vite dev server runs on port `3000` and proxies `/api` to `http://127.0.0.1:51235`.
 
-2. Type checking and production build into `frontend/dist`:
+2. Type checking (`vue-tsc --noEmit`) and production build into `frontend/dist`:
    ```bash
    cd frontend
-   npx vue-tsc --noEmit
    npm run build
    ```
 

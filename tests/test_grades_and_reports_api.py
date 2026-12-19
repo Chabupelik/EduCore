@@ -15,7 +15,6 @@ async def test_gradebook_batch_sheet_retakes_and_all_reports_api(
 ) -> None:
     await bootstrap_admin(api_client)
 
-    # Setup structure: 1 department, 2 specialties (to test cross-specialty check), 1 group
     dep_id = (
         await api_client.post(
             "/api/departments",
@@ -136,7 +135,6 @@ async def test_gradebook_batch_sheet_retakes_and_all_reports_api(
         )
     ).json()["id"]
 
-    # Reject wrong-specialty curriculum item -> 400
     wrong_spec = await api_client.post(
         "/api/grades",
         json={
@@ -149,7 +147,6 @@ async def test_gradebook_batch_sheet_retakes_and_all_reports_api(
     )
     assert wrong_spec.status_code == 400
 
-    # Reject invalid grade for exam_type -> 422
     bad_grade = await api_client.post(
         "/api/grades",
         json={
@@ -162,7 +159,6 @@ async def test_gradebook_batch_sheet_retakes_and_all_reports_api(
     )
     assert bad_grade.status_code == 422
 
-    # Batch save exam sheet: st1 gets 5, st2 gets 2 (debt)
     sheet_exam = await api_client.post(
         "/api/grades/sheet",
         json={
@@ -179,7 +175,6 @@ async def test_gradebook_batch_sheet_retakes_and_all_reports_api(
     assert sheet_exam.status_code == 200
     assert len(sheet_exam.json()) == 2
 
-    # Batch save credit sheet: st1 gets passed, st2 omitted (missing exam -> debt!)
     sheet_credit = await api_client.post(
         "/api/grades/sheet",
         json={
@@ -192,7 +187,6 @@ async def test_gradebook_batch_sheet_retakes_and_all_reports_api(
     )
     assert sheet_credit.status_code == 200
 
-    # Sheet context reflects current grades
     ctx = await api_client.get(
         "/api/grades/sheet-context",
         params={"group_id": grp_id, "curriculum_item_id": item_exam},
@@ -202,7 +196,6 @@ async def test_gradebook_batch_sheet_retakes_and_all_reports_api(
     assert ctx_students[st1]["latest_grade"] == "5"
     assert ctx_students[st2]["latest_grade"] == "2"
 
-    # Retake for st2 on exam (auto attempt=2 -> grade 4, clears exam debt!)
     retake = await api_client.post(
         "/api/grades",
         json={
@@ -216,21 +209,18 @@ async def test_gradebook_batch_sheet_retakes_and_all_reports_api(
     assert retake.status_code == 201
     assert retake.json()["attempt"] == 2
 
-    # 1. Dashboard summary
     dash = (await api_client.get("/api/reports/dashboard")).json()
     assert dash["active_students_count"] == 2
-    assert dash["average_gpa"] == 4.5  # (5 + 4) / 2 after retake
-    assert dash["debts_count"] == 1  # only st2's missing credit remains!
+    assert dash["average_gpa"] == 4.5
+    assert dash["debts_count"] == 1
 
-    # 2. Student gradebook report
     gb2 = (await api_client.get(f"/api/reports/gradebook/{st2}")).json()
     assert gb2["average_gpa"] == 4.0
-    assert gb2["debts_count"] == 0  # exam debt cleared; credit has no mark yet
+    assert gb2["debts_count"] == 0
     gb2_items = {it["curriculum_item_id"]: it for it in gb2["semesters"][0]["items"]}
     assert len(gb2_items[item_exam]["attempts"]) == 2
     assert gb2_items[item_exam]["effective_grade"] == "4"
 
-    # 3. Exam sheet report
     es = (
         await api_client.get(
             "/api/reports/exam-sheet",
@@ -241,7 +231,6 @@ async def test_gradebook_batch_sheet_retakes_and_all_reports_api(
     assert es["stats"]["5"] == 1
     assert es["stats"]["4"] == 1
 
-    # 4. Group summary matrix
     gs = (
         await api_client.get("/api/reports/group-summary", params={"group_id": grp_id})
     ).json()
@@ -249,17 +238,14 @@ async def test_gradebook_batch_sheet_retakes_and_all_reports_api(
     assert gs["pass_rate_percent"] == 100.0
     assert gs["quality_rate_percent"] == 100.0
 
-    # 5. Debts report (st2 missing credit caught because st1 passed it!)
     debts = (await api_client.get("/api/reports/debts")).json()
     assert debts["total_debts"] == 1
     assert debts["items"][0]["student_id"] == st2
     assert debts["items"][0]["discipline_name"] == "Алгоритмы"
 
-    # 6. Departments summary report
     deps_sum = (await api_client.get("/api/reports/departments-summary")).json()
     assert len(deps_sum["items"]) == 2
 
-    # Verify all 5 Excel export endpoints return valid .xlsx files
     xlsx_endpoints = [
         (f"/api/reports/gradebook/{st1}/export", {}),
         (
@@ -280,7 +266,6 @@ async def test_gradebook_batch_sheet_retakes_and_all_reports_api(
         wb = load_workbook(BytesIO(resp.content))
         assert len(wb.sheetnames) >= 1
 
-    # Test PUT and DELETE on a grade record
     rec_id = retake.json()["id"]
     upd_rec = await api_client.put(f"/api/grades/{rec_id}", json={"grade": "5"})
     assert upd_rec.status_code == 200

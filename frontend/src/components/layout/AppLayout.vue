@@ -91,7 +91,6 @@ async function handleChangePassword(): Promise<void> {
 
 <template>
   <div class="min-h-screen flex bg-app-canvas text-app-text">
-    <!-- Desktop Sidebar -->
     <aside
       class="no-print hidden lg:flex lg:w-72 lg:flex-col lg:fixed lg:inset-y-0 border-r border-app-border bg-app-card"
     >
@@ -125,7 +124,6 @@ async function handleChangePassword(): Promise<void> {
       </nav>
 
       <div class="border-t border-app-border p-4 space-y-3">
-        <!-- Theme switch -->
         <div
           role="group"
           aria-label="Тема оформления"
@@ -149,7 +147,6 @@ async function handleChangePassword(): Promise<void> {
           </button>
         </div>
 
-        <!-- User block -->
         <div v-if="auth.user" class="rounded-xl bg-app-cardSubtle p-3 border border-app-border">
           <div class="flex items-center gap-2.5">
             <div
@@ -186,9 +183,7 @@ async function handleChangePassword(): Promise<void> {
       </div>
     </aside>
 
-    <!-- Main area -->
     <div class="flex-1 flex flex-col lg:pl-72 min-w-0">
-      <!-- Global request loading indicator bar -->
       <div
         v-if="ui.isBusy"
         class="no-print fixed top-0 left-0 right-0 lg:left-72 z-40 top-progress-track pointer-events-none"
@@ -197,7 +192,6 @@ async function handleChangePassword(): Promise<void> {
         <span class="top-progress-indicator" />
       </div>
 
-      <!-- Mobile Header -->
       <header
         class="no-print lg:hidden sticky top-0 z-30 flex items-center justify-between border-b border-app-border bg-app-card/95 backdrop-blur px-4 py-3"
       >
@@ -234,7 +228,6 @@ async function handleChangePassword(): Promise<void> {
       </main>
     </div>
 
-    <!-- Mobile Navigation Modal -->
     <AppModal
       :open="mobileMenuOpen"
       title="Навигация"
@@ -294,7 +287,6 @@ async function handleChangePassword(): Promise<void> {
       </div>
     </AppModal>
 
-    <!-- Change Password Modal -->
     <AppModal
       :open="passwordModalOpen"
       title="Смена пароля"

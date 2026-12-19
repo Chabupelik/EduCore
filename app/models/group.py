@@ -17,8 +17,6 @@ from app.models.base import Base
 
 
 class Group(Base):
-    """Учебная группа."""
-
     __tablename__ = "groups"
     __table_args__ = (
         CheckConstraint(

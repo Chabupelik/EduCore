@@ -22,8 +22,6 @@ from app.models import Base
 
 
 class FakeRedisPipeline:
-    """Минимальная имитация Redis pipeline для тестирования сессий и rate-limit."""
-
     def __init__(self, store: FakeAsyncRedis) -> None:
         self._store = store
         self._ops: list[tuple[str, tuple[Any, ...], dict[str, Any]]] = []
@@ -63,8 +61,6 @@ class FakeRedisPipeline:
 
 @dataclass
 class FakeAsyncRedis:
-    """In-memory имитация асинхронного клиента Redis для изолированных тестов."""
-
     kv: dict[str, str] = field(default_factory=dict)
     sets: dict[str, set[str]] = field(default_factory=dict)
     ttls: dict[str, int] = field(default_factory=dict)

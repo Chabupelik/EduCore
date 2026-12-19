@@ -37,7 +37,6 @@ const students = ref<Student[]>([]);
 const teachers = ref<Teacher[]>([]);
 const curriculum = ref<CurriculumItem[]>([]);
 
-// ── Sheet state ─────────────────────────────────────────────────────────────
 const sheetGroupId = ref<number>(0);
 const sheetSemester = ref<number | ''>('');
 const sheetItemId = ref<number>(0);
@@ -63,7 +62,6 @@ const sheetCurriculumOptions = computed(() => {
   });
 });
 
-// ── Individual records state ────────────────────────────────────────────────
 const records = ref<GradeRecord[]>([]);
 const recordsLoading = ref(false);
 const filterGroupId = ref<number | ''>('');
@@ -192,7 +190,6 @@ async function saveBatchSheet(): Promise<void> {
   }
 }
 
-// ── Individual records CRUD ─────────────────────────────────────────────────
 async function loadRecords(): Promise<void> {
   recordsLoading.value = true;
   try {
@@ -366,7 +363,6 @@ onMounted(async () => {
         </div>
       </div>
 
-      <!-- Mode 1: Batch Sheet -->
       <section v-if="activeMode === 'sheet'" class="space-y-4">
         <div
           class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 rounded-2xl border border-app-border bg-app-card p-4"
@@ -580,7 +576,6 @@ onMounted(async () => {
         </div>
       </section>
 
-      <!-- Mode 2: All Individual Grade Records -->
       <section v-else class="space-y-4">
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-3">

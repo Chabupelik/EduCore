@@ -20,8 +20,6 @@ from app.models.enums import GradeValue
 
 
 class GradeRecord(Base):
-    """Запись зачётной книжки / экзаменационной ведомости (с учётом пересдач)."""
-
     __tablename__ = "grade_records"
     __table_args__ = (
         UniqueConstraint(

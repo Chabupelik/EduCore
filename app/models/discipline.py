@@ -9,8 +9,6 @@ from app.models.base import Base
 
 
 class Discipline(Base):
-    """Справочник учебных дисциплин."""
-
     __tablename__ = "disciplines"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

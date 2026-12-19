@@ -38,7 +38,6 @@ watch(
       announcement.value = '';
       return;
     }
-    // Defer status update slightly so live region announces repeat states cleanly
     timer = window.setTimeout(() => {
       const next = msg === lastMessage ? `${msg}\u00A0` : msg;
       lastMessage = next;
@@ -55,7 +54,6 @@ onBeforeUnmount(clearTimer);
   <p class="sr-only" role="status" aria-live="polite">{{ announcement }}</p>
 
   <div v-if="loading" class="space-y-4">
-    <!-- Compact or Banner loading bar -->
     <div
       class="flex items-center gap-3 rounded-2xl border border-app-border bg-app-card"
       :class="compact ? 'px-4 py-2.5 text-xs' : 'px-5 py-3.5 text-sm'"
@@ -70,7 +68,6 @@ onBeforeUnmount(clearTimer);
       </div>
     </div>
 
-    <!-- Cards skeleton (e.g. Dashboard KPIs) -->
     <div
       v-if="variant === 'cards'"
       class="skeleton grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
@@ -91,7 +88,6 @@ onBeforeUnmount(clearTimer);
       </div>
     </div>
 
-    <!-- Report / Sheet skeleton -->
     <div
       v-else-if="variant === 'report'"
       class="skeleton rounded-2xl border border-app-border bg-app-card overflow-hidden"

@@ -30,12 +30,10 @@ async def test_health_and_ready_endpoints(
         assert ready.status_code == 200
         assert ready.json()["data"] == {"postgres": "connected", "redis": "connected"}
 
-    # Successful internal probes must not spam request logs
     assert '"GET /health" 200' not in caplog.text
     assert '"GET /api/ping" 200' not in caplog.text
     assert '"GET /ready" 200' not in caplog.text
 
-    # External requests via proxy headers get 404 and ARE logged
     with caplog.at_level(logging.INFO, logger="educore_api"):
         ext_health = await api_client.get(
             "/health", headers={"X-Forwarded-For": "8.8.8.8"}
@@ -54,7 +52,6 @@ async def test_health_and_ready_endpoints(
     assert '"GET /api/ping" 404' in caplog.text
     assert '"GET /ready" 404' in caplog.text
 
-    # Failing /ready (503) is still logged
     class BrokenRedis:
         async def ping(self) -> None:
             raise RuntimeError("redis down")
@@ -164,26 +161,22 @@ async def test_initial_setup_lockout_and_login_flow(api_client: AsyncClient) -> 
     assert me.json()["username"] == "chief"
     assert "password_hash" not in me.json()
 
-    # Change password with wrong current password -> 400
     bad_cp = await api_client.post(
         "/api/auth/change-password",
         json={"current_password": "WrongPassword", "new_password": "NewSecret123!"},
     )
     assert bad_cp.status_code == 400
 
-    # Valid password change -> 204
     ok_cp = await api_client.post(
         "/api/auth/change-password",
         json={"current_password": "Secret123!", "new_password": "NewSecret123!"},
     )
     assert ok_cp.status_code == 204
 
-    # Logout invalidates session
     logout = await api_client.post("/api/auth/logout")
     assert logout.status_code == 204
     assert (await api_client.get("/api/auth/me")).status_code == 401
 
-    # Old password rejected, new password accepted
     old_login = await api_client.post(
         "/api/auth/login",
         json={"username": "chief", "password": "Secret123!"},
@@ -205,7 +198,6 @@ async def test_users_rbac_session_invalidation_and_audit_logs(
     admin_session = await bootstrap_admin(api_client)
     admin_id = admin_session["user"]["id"]
 
-    # Create staff & viewer users
     staff_res = await api_client.post(
         "/api/users",
         json={
@@ -234,7 +226,6 @@ async def test_users_rbac_session_invalidation_and_audit_logs(
     )
     assert dup_res.status_code == 409
 
-    # Self-delete and demoting the last admin are forbidden
     self_del = await api_client.delete(f"/api/users/{admin_id}")
     assert self_del.status_code == 400
     self_demote = await api_client.put(
@@ -243,7 +234,6 @@ async def test_users_rbac_session_invalidation_and_audit_logs(
     )
     assert self_demote.status_code == 400
 
-    # Separate client logs in as staff
     async with AsyncClient(
         transport=ASGITransport(app=app),
         base_url="https://testserver",
@@ -256,11 +246,9 @@ async def test_users_rbac_session_invalidation_and_audit_logs(
         assert login_staff.status_code == 200
         assert (await staff_client.get("/api/auth/me")).status_code == 200
 
-        # Staff cannot access admin-only endpoints
         assert (await staff_client.get("/api/users")).status_code == 403
         assert (await staff_client.get("/api/audit-logs")).status_code == 403
 
-        # Admin disables staff -> Redis sessions immediately invalidated
         disable_res = await api_client.put(
             f"/api/users/{staff_id}",
             json={"is_active": False},
@@ -268,7 +256,6 @@ async def test_users_rbac_session_invalidation_and_audit_logs(
         assert disable_res.status_code == 200
         assert (await staff_client.get("/api/auth/me")).status_code == 401
 
-    # Admin sees audit logs for setup, user creation and update
     logs_res = await api_client.get("/api/audit-logs")
     assert logs_res.status_code == 200
     logs_body = logs_res.json()

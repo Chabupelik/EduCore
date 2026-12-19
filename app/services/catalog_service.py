@@ -120,8 +120,6 @@ _DISC_LIST_ADAPTER = TypeAdapter(list[DisciplineResponse])
 
 
 class CatalogService:
-    """Управление справочниками: отделения, специальности, группы, преподаватели, дисциплины."""
-
     def __init__(
         self,
         session: AsyncSession,
@@ -138,8 +136,6 @@ class CatalogService:
 
     async def _invalidate_catalog(self) -> None:
         await self.cache.invalidate(CATALOG_NS, REPORTS_NS)
-
-    # ── Отделения ──────────────────────────────────────────────────────────
 
     async def list_departments(self) -> list[DepartmentResponse]:
         async def _compute() -> list[DepartmentResponse]:
@@ -237,8 +233,6 @@ class CatalogService:
             "Нельзя удалить отделение, к которому привязаны специальности",
         )
         await self._invalidate_catalog()
-
-    # ── Специальности ──────────────────────────────────────────────────────
 
     async def list_specialties(
         self, department_id: int | None = None
@@ -350,8 +344,6 @@ class CatalogService:
             "Нельзя удалить специальность: к ней привязаны группы или учебный план",
         )
         await self._invalidate_catalog()
-
-    # ── Группы ─────────────────────────────────────────────────────────────
 
     async def list_groups(
         self,
@@ -469,8 +461,6 @@ class CatalogService:
         )
         await self._invalidate_catalog()
 
-    # ── Преподаватели ──────────────────────────────────────────────────────
-
     async def list_teachers(self, search: str | None = None) -> list[TeacherResponse]:
         normalized = clean_optional_str(search)
         if normalized is not None:
@@ -566,8 +556,6 @@ class CatalogService:
             "Нельзя удалить преподавателя, указанного в экзаменационных записях",
         )
         await self._invalidate_catalog()
-
-    # ── Дисциплины ─────────────────────────────────────────────────────────
 
     async def list_disciplines(
         self, search: str | None = None

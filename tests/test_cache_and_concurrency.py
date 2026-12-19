@@ -26,7 +26,6 @@ async def test_versioned_cache_stampede_protection() -> None:
         await asyncio.sleep(0.03)
         return {"value": compute_calls}
 
-    # 10 concurrent misses should collapse into a single compute() call via mutex + double-check.
     results = await asyncio.gather(
         *[
             cache.get_or_compute(
@@ -42,7 +41,6 @@ async def test_versioned_cache_stampede_protection() -> None:
     assert compute_calls == 1
     assert all(res == {"value": 1} for res in results)
 
-    # Next read hits Redis without acquiring compute().
     cached = await cache.get_or_compute(
         namespace="reports",
         subkey="stampede",
@@ -53,7 +51,6 @@ async def test_versioned_cache_stampede_protection() -> None:
     assert cached == {"value": 1}
     assert compute_calls == 1
 
-    # Epoch invalidation advances version cleanly without scanning keys.
     await cache.invalidate("reports")
     fresh = await cache.get_or_compute(
         namespace="reports",
@@ -84,7 +81,6 @@ async def test_distributed_mutex_serializes_access_and_preserves_owner() -> None
     assert max_concurrent == 1
     assert "lock:critical_section" not in fake_redis.kv
 
-    # Foreign token cannot unlock another holder's mutex.
     await fake_redis.set("lock:owned", "real-owner", ex=10, nx=True)
     deleted_by_stranger = await fake_redis.eval("lua", 1, "lock:owned", "stranger")
     assert deleted_by_stranger == 0
@@ -151,7 +147,6 @@ async def test_catalog_and_dashboard_cache_invalidation_via_api(
         )
     ).json()["id"]
 
-    # Populate catalog & report caches.
     deps_res = await api_client.get("/api/departments")
     assert deps_res.status_code == 200
     grps_res = await api_client.get("/api/groups")
@@ -161,7 +156,6 @@ async def test_catalog_and_dashboard_cache_invalidation_via_api(
     assert any(k.startswith("cache:catalog:") for k in fake_redis.kv)
     assert any(k.startswith("cache:reports:") for k in fake_redis.kv)
 
-    # Creating a second student must invalidate both catalog groups count and dashboard.
     await api_client.post(
         "/api/students",
         json={
@@ -177,7 +171,6 @@ async def test_catalog_and_dashboard_cache_invalidation_via_api(
     dash_after_st = await api_client.get("/api/reports/dashboard")
     assert dash_after_st.json()["active_students_count"] == 2
 
-    # Posting a grade must invalidate dashboard GPA & report caches immediately.
     await api_client.post(
         "/api/grades",
         json={
@@ -211,7 +204,6 @@ async def test_concurrent_setup_admin_and_auto_attempt_mutex(
     codes = sorted(r.status_code for r in setup_responses)
     assert codes == [201, 403]
 
-    # Log in as whichever admin won the race and verify auto-attempt concurrency.
     winner_username = "admin_a" if setup_responses[0].status_code == 201 else "admin_b"
     login_res = await api_client.post(
         "/api/auth/login",
@@ -267,7 +259,6 @@ async def test_concurrent_setup_admin_and_auto_attempt_mutex(
         )
     ).json()["id"]
 
-    # Two concurrent grade submissions without explicit attempt serialize cleanly to attempt 1 & 2.
     g1, g2 = await asyncio.gather(
         api_client.post(
             "/api/grades",
@@ -329,7 +320,6 @@ async def test_concurrent_last_admin_demotion_is_serialized(
         )
         assert login2.status_code == 200
 
-        # Both admins attempt to demote each other concurrently; mutex ensures 1 survives.
         r1, r2 = await asyncio.gather(
             api_client.put(f"/api/users/{chief2_id}", json={"role": "staff"}),
             chief2_client.put(f"/api/users/{chief1_id}", json={"role": "staff"}),

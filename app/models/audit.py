@@ -9,8 +9,6 @@ from app.models.base import Base
 
 
 class ActionLog(Base):
-    """Журнал действий пользователей в системе."""
-
     __tablename__ = "action_logs"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

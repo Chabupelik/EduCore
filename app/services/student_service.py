@@ -58,8 +58,6 @@ def _student_response(
 
 
 class StudentService:
-    """Управление контингентом студентов."""
-
     def __init__(
         self,
         session: AsyncSession,

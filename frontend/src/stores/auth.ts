@@ -64,7 +64,6 @@ export const useAuthStore = defineStore('auth', () => {
         await authApi.logout();
       }
     } catch {
-      // Ignore network errors on logout
     } finally {
       clearSession();
     }

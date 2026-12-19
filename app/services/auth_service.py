@@ -62,7 +62,6 @@ def to_current_user_response(user: User) -> CurrentUserResponse:
 
 
 async def invalidate_user_sessions(user_id: int, redis_client: redis.Redis) -> None:
-    """Атомарное удаление всех активных сессий пользователя с блокировкой от гонок."""
     async with distributed_mutex(redis_client, f"auth:user_sessions:{user_id}"):
         set_key = _user_sessions_key(user_id)
         tokens = await redis_client.smembers(set_key)
@@ -74,7 +73,6 @@ async def invalidate_user_sessions(user_id: int, redis_client: redis.Redis) -> N
 
 
 async def ensure_initial_admin(session: AsyncSession) -> None:
-    """Автосоздание первого администратора из .env, если таблица users пуста."""
     settings = get_settings()
     if not settings.initial_admin_username or not settings.initial_admin_password:
         return
@@ -108,8 +106,6 @@ async def ensure_initial_admin(session: AsyncSession) -> None:
 
 
 class AuthService:
-    """Сервис аутентификации и управления Redis-сессиями."""
-
     def __init__(
         self,
         session: AsyncSession,
@@ -284,7 +280,6 @@ class AuthService:
         )
         await self.session.commit()
 
-        # Инвалидируем все прочие сессии под по-пользовательским мьютексом.
         async with distributed_mutex(self.redis, f"auth:user_sessions:{user.id}"):
             set_key = _user_sessions_key(user.id)
             tokens = await self.redis.smembers(set_key)

@@ -50,8 +50,6 @@ _CURRICULUM_LIST_ADAPTER = TypeAdapter(list[CurriculumResponse])
 
 
 class CurriculumService:
-    """Управление учебными планами специальностей."""
-
     def __init__(
         self,
         session: AsyncSession,

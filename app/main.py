@@ -34,6 +34,7 @@ from app.db.database import AsyncSessionLocal, DbSession, engine
 from app.db.redis_client import RedisClient, close_redis_pool, get_raw_redis_client
 from app.schemas.common import ResponseError, ResponseOK
 from app.services.auth_service import ensure_initial_admin
+from app.services.grade_rules import InvalidGradeForExamTypeError
 
 logging.basicConfig(
     level=logging.INFO,
@@ -102,8 +103,6 @@ def _get_request_host(request: Request) -> str:
 
 @app.middleware("http")
 async def csrf_and_security_headers_middleware(request: Request, call_next):
-    # CSRF protection for cookie-authenticated mutating browser requests:
-    # verify Origin / Referer matches host (or configured CORS origins) when sent by browser.
     if request.method in ("POST", "PUT", "PATCH", "DELETE"):
         has_cookie = settings.session_cookie_name in request.cookies
         origin = request.headers.get("origin")
@@ -168,21 +167,21 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException):
     )
 
 
-@app.exception_handler(RequestValidationError)
-async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    errors = [
-        f"[{' -> '.join(str(x) for x in e['loc'])}]: {e['msg']}" for e in exc.errors()
-    ]
+@app.exception_handler(InvalidGradeForExamTypeError)
+async def invalid_grade_exception_handler(
+    request: Request, exc: InvalidGradeForExamTypeError
+):
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        content=ResponseError(
-            message="Ошибка валидации входных данных", details=errors
-        ).model_dump(),
+        content=ResponseError(message=str(exc)).model_dump(),
     )
 
 
+@app.exception_handler(RequestValidationError)
 @app.exception_handler(ValidationError)
-async def pydantic_validation_exception_handler(request: Request, exc: ValidationError):
+async def validation_exception_handler(
+    request: Request, exc: RequestValidationError | ValidationError
+):
     errors = [
         f"[{' -> '.join(str(x) for x in e['loc'])}]: {e['msg']}" for e in exc.errors()
     ]

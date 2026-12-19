@@ -28,7 +28,6 @@ end
 return 0
 """
 
-# In-process per-key asyncio locks prevent intra-worker stampedes before touching Redis.
 _local_locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
 
 
@@ -46,7 +45,6 @@ def _stable_lock_id(key: str) -> int:
 
 
 async def pg_advisory_xact_lock(session: AsyncSession, key: str) -> None:
-    """На PostgreSQL берёт транзакционный advisory lock до commit/rollback."""
     bind = session.get_bind()
     if bind is not None and bind.dialect.name == "postgresql":
         lock_id = _stable_lock_id(key)
@@ -65,7 +63,6 @@ async def distributed_mutex(
     wait_timeout: float = 5.0,
     fail_on_timeout: bool = True,
 ) -> AsyncGenerator[bool, None]:
-    """Двухуровневый мьютекс: локальный asyncio.Lock + распределённый Redis SET NX EX."""
     local_lock = _get_local_lock(name)
     acquired_local = False
     try:
@@ -127,8 +124,6 @@ async def distributed_mutex(
 
 
 class VersionedCache:
-    """Кеш на Redis с версионированием эпох и защитой от cache stampede."""
-
     def __init__(self, redis_client: redis.Redis | None) -> None:
         self.redis = redis_client
 

@@ -2,10 +2,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from fastapi import HTTPException, status
-
 from app.models.enums import ExamType, GradeValue, StudentStatus
 from app.models.grade_record import GradeRecord
+
+
+class InvalidGradeForExamTypeError(ValueError):
+    pass
+
 
 EXAM_GRADES: frozenset[GradeValue] = frozenset(
     {
@@ -86,17 +89,13 @@ def validate_grade_for_exam_type(exam_type: str, grade: GradeValue) -> None:
         allowed_labels = ", ".join(
             GRADE_LABELS[g.value] for g in sorted(allowed, key=lambda x: x.value)
         )
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=(
-                f"Оценка '{GRADE_LABELS.get(grade.value, grade.value)}' недопустима для типа "
-                f"контроля '{exam_label}'. Допустимые значения: {allowed_labels}."
-            ),
+        raise InvalidGradeForExamTypeError(
+            f"Оценка '{GRADE_LABELS.get(grade.value, grade.value)}' недопустима для типа "
+            f"контроля '{exam_label}'. Допустимые значения: {allowed_labels}."
         )
 
 
 def select_effective_record(records: Sequence[GradeRecord]) -> GradeRecord | None:
-    """Выбор актуальной (последней по попытке) записи по дисциплине."""
     if not records:
         return None
     return max(records, key=lambda r: (r.attempt, r.exam_date, r.id))

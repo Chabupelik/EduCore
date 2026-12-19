@@ -11,8 +11,6 @@ from app.models.enums import UserRole
 
 
 class User(Base):
-    """Учётная запись сотрудника учебной части / администратора."""
-
     __tablename__ = "users"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

@@ -17,7 +17,6 @@ function readStoredTheme(): ThemePreference {
     const val = localStorage.getItem(STORAGE_KEY);
     if (val === 'light' || val === 'dark') return val;
   } catch {
-    // Ignore
   }
   return 'system';
 }
@@ -57,7 +56,6 @@ export const useUiStore = defineStore('ui', () => {
         localStorage.setItem(STORAGE_KEY, pref);
       }
     } catch {
-      // Ignore storage errors
     }
     applyTheme(pref);
   }

@@ -13,7 +13,6 @@ async def test_directories_students_curriculum_crud_and_restrict_delete(
 ) -> None:
     await bootstrap_admin(api_client)
 
-    # 1. Department
     dep_res = await api_client.post(
         "/api/departments",
         json={"name": "Отделение информационных технологий", "short_name": "ИТ"},
@@ -21,7 +20,6 @@ async def test_directories_students_curriculum_crud_and_restrict_delete(
     assert dep_res.status_code == 201
     dep_id = dep_res.json()["id"]
 
-    # Duplicate department -> 409
     assert (
         await api_client.post(
             "/api/departments",
@@ -29,7 +27,6 @@ async def test_directories_students_curriculum_crud_and_restrict_delete(
         )
     ).status_code == 409
 
-    # 2. Specialty
     spec_res = await api_client.post(
         "/api/specialties",
         json={
@@ -41,10 +38,8 @@ async def test_directories_students_curriculum_crud_and_restrict_delete(
     assert spec_res.status_code == 201
     spec_id = spec_res.json()["id"]
 
-    # ON DELETE RESTRICT on department with specialty
     assert (await api_client.delete(f"/api/departments/{dep_id}")).status_code == 409
 
-    # 3. Group
     grp_res = await api_client.post(
         "/api/groups",
         json={"name": "37/2 пр", "specialty_id": spec_id, "admission_year": 2024},
@@ -52,7 +47,6 @@ async def test_directories_students_curriculum_crud_and_restrict_delete(
     assert grp_res.status_code == 201
     grp_id = grp_res.json()["id"]
 
-    # 4. Teacher & Discipline & Curriculum
     teacher_res = await api_client.post(
         "/api/teachers",
         json={
@@ -85,7 +79,6 @@ async def test_directories_students_curriculum_crud_and_restrict_delete(
     assert curr_res.status_code == 201
     curr_id = curr_res.json()["id"]
 
-    # Duplicate curriculum item -> 409
     assert (
         await api_client.post(
             "/api/curriculum",
@@ -99,7 +92,6 @@ async def test_directories_students_curriculum_crud_and_restrict_delete(
         )
     ).status_code == 409
 
-    # 5. Student
     st_res = await api_client.post(
         "/api/students",
         json={
@@ -114,25 +106,21 @@ async def test_directories_students_curriculum_crud_and_restrict_delete(
     assert st_res.status_code == 201
     st_id = st_res.json()["id"]
 
-    # Search filter by record book and FIO
     found = await api_client.get("/api/students", params={"search": "Постнов"})
     assert found.status_code == 200
     assert len(found.json()) == 1
     assert found.json()[0]["group_name"] == "37/2 пр"
 
-    # Update student status
     upd = await api_client.put(
         f"/api/students/{st_id}",
         json={"middle_name": "Дмитриевич", "status": "active"},
     )
     assert upd.status_code == 200
 
-    # Group students_count updated
     grps = await api_client.get("/api/groups", params={"department_id": dep_id})
     assert grps.status_code == 200
     assert grps.json()[0]["students_count"] == 1
 
-    # Add grade to verify RESTRICT on student/teacher/curriculum deletion
     grd = await api_client.post(
         "/api/grades",
         json={
@@ -178,12 +166,10 @@ async def test_viewer_role_is_read_only_for_academics(
         )
         assert login.status_code == 200
 
-        # Read allowed
         assert (await viewer_client.get("/api/departments")).status_code == 200
         assert (await viewer_client.get("/api/students")).status_code == 200
         assert (await viewer_client.get("/api/reports/dashboard")).status_code == 200
 
-        # Write forbidden
         assert (
             await viewer_client.post(
                 "/api/departments", json={"name": "Запрещённое отделение"}

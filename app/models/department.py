@@ -9,8 +9,6 @@ from app.models.base import Base
 
 
 class Department(Base):
-    """Учебное отделение."""
-
     __tablename__ = "departments"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

@@ -47,7 +47,6 @@ const loading = ref(false);
 const exporting = ref(false);
 const isBusy = computed(() => refsLoading.value || loading.value);
 
-// Filters & Data for 5 reports
 const gbStudentId = ref<number>(0);
 const gbSemester = ref<number | ''>('');
 const gbReport = ref<StudentGradebookReport | null>(null);
@@ -281,7 +280,6 @@ onMounted(async () => {
         </div>
       </div>
 
-      <!-- Report Tabs -->
       <div
         role="tablist"
         aria-label="Виды отчётов"
@@ -319,7 +317,6 @@ onMounted(async () => {
         class="no-print"
       />
 
-      <!-- 1. Student Gradebook -->
       <section v-if="activeTab === 'gradebook'" class="space-y-4">
         <div
           class="no-print flex flex-wrap gap-3 rounded-2xl border border-app-border bg-app-card p-4"
@@ -428,7 +425,6 @@ onMounted(async () => {
         </div>
       </section>
 
-      <!-- 2. Exam Sheet -->
       <section v-if="activeTab === 'exam-sheet'" class="space-y-4">
         <div
           class="no-print flex flex-wrap gap-3 rounded-2xl border border-app-border bg-app-card p-4"
@@ -505,7 +501,6 @@ onMounted(async () => {
         </div>
       </section>
 
-      <!-- 3. Group Summary Matrix -->
       <section v-if="activeTab === 'group-summary'" class="space-y-4">
         <div
           class="no-print flex flex-wrap gap-3 rounded-2xl border border-app-border bg-app-card p-4"
@@ -595,7 +590,6 @@ onMounted(async () => {
         </div>
       </section>
 
-      <!-- 4. Academic Debts -->
       <section v-if="activeTab === 'debts'" class="space-y-4">
         <div
           class="no-print flex flex-wrap gap-3 rounded-2xl border border-app-border bg-app-card p-4"
@@ -683,7 +677,6 @@ onMounted(async () => {
         </div>
       </section>
 
-      <!-- 5. Departments & Specialties Summary -->
       <section v-if="activeTab === 'departments-summary'" class="space-y-4">
         <div
           class="no-print flex flex-wrap gap-3 rounded-2xl border border-app-border bg-app-card p-4"

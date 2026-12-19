@@ -9,8 +9,6 @@ from app.models.base import Base
 
 
 class Specialty(Base):
-    """Специальность учебного заведения."""
-
     __tablename__ = "specialties"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

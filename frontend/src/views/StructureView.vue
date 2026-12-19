@@ -37,7 +37,6 @@ const filterGroupSpec = ref<number | ''>('');
 const filterCurrSpec = ref<number | ''>('');
 const filterCurrSem = ref<number | ''>('');
 
-// ── Modals ──────────────────────────────────────────────────────────────────
 const depModalOpen = ref(false);
 const editingDepId = ref<number | null>(null);
 const depForm = reactive({ name: '', short_name: '' });
@@ -110,7 +109,6 @@ async function loadAll(): Promise<void> {
 
 onMounted(loadAll);
 
-// ── Department CRUD ─────────────────────────────────────────────────────────
 function openCreateDep(): void {
   editingDepId.value = null;
   depForm.name = '';
@@ -159,7 +157,6 @@ async function removeDepartment(dep: Department): Promise<void> {
   }
 }
 
-// ── Specialty CRUD ──────────────────────────────────────────────────────────
 function openCreateSpec(): void {
   editingSpecId.value = null;
   specForm.code = '';
@@ -211,7 +208,6 @@ async function removeSpecialty(spec: Specialty): Promise<void> {
   }
 }
 
-// ── Group CRUD ──────────────────────────────────────────────────────────────
 function openCreateGroup(): void {
   editingGroupId.value = null;
   groupForm.name = '';
@@ -263,7 +259,6 @@ async function removeGroup(group: Group): Promise<void> {
   }
 }
 
-// ── Curriculum CRUD ─────────────────────────────────────────────────────────
 function openCreateCurr(): void {
   editingCurrId.value = null;
   currForm.specialty_id =
@@ -339,7 +334,6 @@ async function removeCurriculum(item: CurriculumItem): Promise<void> {
         </p>
       </div>
 
-      <!-- Tabs -->
       <div
         role="tablist"
         aria-label="Разделы структуры"
@@ -375,7 +369,6 @@ async function removeCurriculum(item: CurriculumItem): Promise<void> {
         label="Загрузка структуры и учебного плана..."
       />
 
-      <!-- Departments -->
       <section v-if="activeTab === 'departments'" class="space-y-4">
         <div class="flex justify-end">
           <button
@@ -448,7 +441,6 @@ async function removeCurriculum(item: CurriculumItem): Promise<void> {
         </div>
       </section>
 
-      <!-- Specialties -->
       <section v-if="activeTab === 'specialties'" class="space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex items-center gap-2">
@@ -541,7 +533,6 @@ async function removeCurriculum(item: CurriculumItem): Promise<void> {
         </div>
       </section>
 
-      <!-- Groups -->
       <section v-if="activeTab === 'groups'" class="space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex items-center gap-2">
@@ -638,7 +629,6 @@ async function removeCurriculum(item: CurriculumItem): Promise<void> {
         </div>
       </section>
 
-      <!-- Curriculum -->
       <section v-if="activeTab === 'curriculum'" class="space-y-4">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-3">
@@ -750,7 +740,6 @@ async function removeCurriculum(item: CurriculumItem): Promise<void> {
       </section>
     </div>
 
-    <!-- Department Modal -->
     <AppModal
       :open="depModalOpen"
       :title="editingDepId ? 'Редактировать отделение' : 'Новое отделение'"
@@ -799,7 +788,6 @@ async function removeCurriculum(item: CurriculumItem): Promise<void> {
       </form>
     </AppModal>
 
-    <!-- Specialty Modal -->
     <AppModal
       :open="specModalOpen"
       :title="editingSpecId ? 'Редактировать специальность' : 'Новая специальность'"
@@ -863,7 +851,6 @@ async function removeCurriculum(item: CurriculumItem): Promise<void> {
       </form>
     </AppModal>
 
-    <!-- Group Modal -->
     <AppModal
       :open="groupModalOpen"
       :title="editingGroupId ? 'Редактировать группу' : 'Новая группа'"
@@ -930,7 +917,6 @@ async function removeCurriculum(item: CurriculumItem): Promise<void> {
       </form>
     </AppModal>
 
-    <!-- Curriculum Modal -->
     <AppModal
       :open="currModalOpen"
       :title="editingCurrId ? 'Редактировать учебный план' : 'Добавить дисциплину в план'"

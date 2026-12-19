@@ -19,8 +19,6 @@ from app.models.enums import ExamType
 
 
 class CurriculumItem(Base):
-    """Элемент учебного плана: дисциплина специальности в конкретном семестре."""
-
     __tablename__ = "curriculum_items"
     __table_args__ = (
         UniqueConstraint(

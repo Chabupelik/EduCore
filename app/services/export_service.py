@@ -37,7 +37,6 @@ def build_styled_workbook(
     headers: list[str],
     rows: list[list[Any]],
 ) -> bytes:
-    """Генерация форматированного Excel-документа (.xlsx)."""
     wb = Workbook()
     ws = wb.active
     assert ws is not None

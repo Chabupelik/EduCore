@@ -12,8 +12,6 @@ from app.schemas.auth import SessionUser
 
 
 class AuditService:
-    """Сервис записи и просмотра журнала действий."""
-
     def __init__(self, audit_repo: AuditRepository) -> None:
         self.audit_repo = audit_repo
 

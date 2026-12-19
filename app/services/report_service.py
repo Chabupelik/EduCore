@@ -79,8 +79,6 @@ _DEPS_SUMMARY_ADAPTER = TypeAdapter(DepartmentsSummaryReportResponse)
 
 
 class ReportService:
-    """Аналитика и формирование выходных отчётов учебной части."""
-
     def __init__(
         self,
         session: AsyncSession,

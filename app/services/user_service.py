@@ -37,8 +37,6 @@ def _to_user_response(user: User) -> UserResponse:
 
 
 class UserService:
-    """Управление учётными записями сотрудников и администраторов."""
-
     def __init__(
         self,
         session: AsyncSession,

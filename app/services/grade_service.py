@@ -82,8 +82,6 @@ def _grade_response(
 
 
 class GradeService:
-    """Управление записями зачётной книжки и экзаменационными ведомостями."""
-
     def __init__(
         self,
         session: AsyncSession,

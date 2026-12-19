@@ -12,7 +12,6 @@ import type {
 } from '../types/academics';
 
 export const academicsApi = {
-  // Departments
   listDepartments(): Promise<Department[]> {
     return ApiClient.get('/api/departments');
   },
@@ -29,7 +28,6 @@ export const academicsApi = {
     return ApiClient.delete(`/api/departments/${id}`);
   },
 
-  // Specialties
   listSpecialties(departmentId?: number): Promise<Specialty[]> {
     return ApiClient.get('/api/specialties', { department_id: departmentId });
   },
@@ -50,7 +48,6 @@ export const academicsApi = {
     return ApiClient.delete(`/api/specialties/${id}`);
   },
 
-  // Groups
   listGroups(params?: { specialty_id?: number; department_id?: number }): Promise<Group[]> {
     return ApiClient.get('/api/groups', params);
   },
@@ -71,7 +68,6 @@ export const academicsApi = {
     return ApiClient.delete(`/api/groups/${id}`);
   },
 
-  // Students
   listStudents(params?: {
     group_id?: number;
     specialty_id?: number;
@@ -111,7 +107,6 @@ export const academicsApi = {
     return ApiClient.delete(`/api/students/${id}`);
   },
 
-  // Teachers
   listTeachers(search?: string): Promise<Teacher[]> {
     return ApiClient.get('/api/teachers', { search });
   },
@@ -138,7 +133,6 @@ export const academicsApi = {
     return ApiClient.delete(`/api/teachers/${id}`);
   },
 
-  // Disciplines
   listDisciplines(search?: string): Promise<Discipline[]> {
     return ApiClient.get('/api/disciplines', { search });
   },
@@ -155,7 +149,6 @@ export const academicsApi = {
     return ApiClient.delete(`/api/disciplines/${id}`);
   },
 
-  // Curriculum
   listCurriculum(params?: {
     specialty_id?: number;
     discipline_id?: number;

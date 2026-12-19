@@ -11,8 +11,6 @@ from app.models.enums import StudentStatus
 
 
 class Student(Base):
-    """Студент (атомарное ФИО и номер зачётной книжки)."""
-
     __tablename__ = "students"
     __table_args__ = (
         Index("ix_students_fio", "last_name", "first_name", "middle_name"),

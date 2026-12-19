@@ -9,8 +9,6 @@ from app.models.base import Base
 
 
 class Teacher(Base):
-    """Преподаватель."""
-
     __tablename__ = "teachers"
     __table_args__ = (
         Index("ix_teachers_fio", "last_name", "first_name", "middle_name"),

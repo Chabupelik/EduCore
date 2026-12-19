@@ -5,7 +5,6 @@ from io import BytesIO
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 
@@ -29,6 +28,7 @@ from app.services.export_service import (
     export_student_gradebook_xlsx,
 )
 from app.services.grade_rules import (
+    InvalidGradeForExamTypeError,
     select_effective_record,
     validate_grade_for_exam_type,
 )
@@ -55,13 +55,13 @@ def test_validate_grade_for_exam_type() -> None:
     validate_grade_for_exam_type(ExamType.credit.value, GradeValue.passed)
     validate_grade_for_exam_type(ExamType.credit.value, GradeValue.absent)
 
-    with pytest.raises(HTTPException) as exc_exam:
+    with pytest.raises(InvalidGradeForExamTypeError) as exc_exam:
         validate_grade_for_exam_type(ExamType.exam.value, GradeValue.passed)
-    assert exc_exam.value.status_code == 422
+    assert "недопустима" in str(exc_exam.value)
 
-    with pytest.raises(HTTPException) as exc_credit:
+    with pytest.raises(InvalidGradeForExamTypeError) as exc_credit:
         validate_grade_for_exam_type(ExamType.credit.value, GradeValue.five)
-    assert exc_credit.value.status_code == 422
+    assert "недопустима" in str(exc_credit.value)
 
 
 def test_select_effective_record_picks_latest_attempt() -> None:

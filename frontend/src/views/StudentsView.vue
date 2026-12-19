@@ -149,7 +149,6 @@ function openGradebook(studentId: number): void {
         </button>
       </div>
 
-      <!-- Search and Filters -->
       <search>
         <form
           class="flex flex-wrap items-center gap-3 rounded-2xl border border-app-border bg-app-card p-4"
@@ -202,7 +201,6 @@ function openGradebook(studentId: number): void {
         label="Загрузка списка студентов..."
       />
 
-      <!-- Table -->
       <div
         tabindex="0"
         role="region"

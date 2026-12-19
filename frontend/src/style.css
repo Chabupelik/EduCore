@@ -30,7 +30,6 @@
   --app-border: #1e293b;
 }
 
-/* Prevent scroll chaining behind open modal <dialog> */
 dialog:modal {
   overscroll-behavior: contain;
 }
@@ -42,7 +41,6 @@ dialog::backdrop {
   overscroll-behavior: contain;
 }
 
-/* Accessible scrollable table region with sticky thead */
 .table-wrapper {
   overflow: auto;
   max-inline-size: 100%;
@@ -62,7 +60,6 @@ dialog::backdrop {
   z-index: 2;
 }
 
-/* Validation only after user interaction */
 input:user-invalid,
 select:user-invalid,
 textarea:user-invalid {
@@ -74,7 +71,6 @@ textarea:user-invalid {
   outline-offset: 2px;
 }
 
-/* Registered properties for smooth indeterminate spinner trail */
 @property --arc-start {
   syntax: '<angle>';
   inherits: false;
@@ -93,7 +89,6 @@ textarea:user-invalid {
   initial-value: , progress-dash 2.4s ease-in-out infinite;
 }
 
-/* Native <progress> indeterminate spinner */
 progress.loading-spinner:indeterminate::-webkit-progress-bar,
 progress.loading-spinner:indeterminate::-webkit-progress-value,
 progress.loading-spinner:indeterminate::-moz-progress-bar,
@@ -184,7 +179,6 @@ progress.loading-spinner--sm:indeterminate {
   }
 }
 
-/* Slim top navigation/request progress indicator */
 .top-progress-track {
   position: relative;
   height: 3px;
@@ -220,7 +214,6 @@ progress.loading-spinner--sm:indeterminate {
   }
 }
 
-/* Surface-aware skeleton placeholders with accessible motion & forced colors */
 .skeleton[aria-busy='true'] {
   --skeleton-tone: color-mix(in oklab, var(--app-text) 10%, var(--app-card));
   --skeleton-highlight: color-mix(in oklab, var(--app-text) 18%, var(--app-card));
@@ -289,7 +282,6 @@ progress.loading-spinner--sm:indeterminate {
   }
 }
 
-/* Compositor-only soft reveal once view data arrives */
 .content-reveal {
   @media (prefers-reduced-motion: no-preference) {
     animation: content-fade-in 0.18s ease-out both;
@@ -305,7 +297,6 @@ progress.loading-spinner--sm:indeterminate {
   }
 }
 
-/* Print layout for output reports */
 @media print {
   .no-print {
     display: none !important;

@@ -10,8 +10,6 @@ ModelType = TypeVar("ModelType")
 
 
 class BaseRepository(Generic[ModelType]):
-    """Базовый репозиторий без неявного commit (управление транзакцией в сервисах)."""
-
     model: type[ModelType] | None = None
 
     def __init__(self, session: AsyncSession) -> None:

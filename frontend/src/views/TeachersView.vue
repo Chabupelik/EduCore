@@ -254,7 +254,6 @@ async function removeDiscipline(d: Discipline): Promise<void> {
         :label="activeTab === 'teachers' ? 'Загрузка списка преподавателей...' : 'Загрузка списка дисциплин...'"
       />
 
-      <!-- Teachers Table -->
       <div
         v-if="activeTab === 'teachers'"
         tabindex="0"
@@ -314,7 +313,6 @@ async function removeDiscipline(d: Discipline): Promise<void> {
         </table>
       </div>
 
-      <!-- Disciplines Table -->
       <div
         v-else
         tabindex="0"
